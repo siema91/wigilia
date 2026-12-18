@@ -4,6 +4,9 @@
 //  wykorzystamy później w minigrach.
 // =====================================================================
 
+// Brzuszek ciążowy Oli: false = ukryty (jeszcze tajemnica), true = widoczny
+const OLA_BRZUSZEK = false;
+
 const SKIN = '#f7d5bd', SKIN_SH = '#e3b08f';
 
 // ---------- Człowiek (szablon dla wszystkich osób) ----------
@@ -244,9 +247,10 @@ const CHARACTERS = [
   },
   {
     id: 'ola', name: 'Ola', kind: 'person', height: 0.92,
-    desc: 'brunetka, włosy do łopatek, w ciąży',
-    hello: 'Brzuszek też kibicuje! 💕',
-    svg: () => personSVG({ style: 'long', len: 196, hair: '#5a3a28', hairDark: '#3a2418', belly: true,
+    desc: 'brunetka, włosy do łopatek',
+    hello: 'Gramy!',
+    // OLA_BRZUSZEK (na górze pliku) – na razie wyłączony, to jeszcze tajemnica
+    svg: () => personSVG({ style: 'long', len: 196, hair: '#5a3a28', hairDark: '#3a2418', belly: OLA_BRZUSZEK,
                            sweater: '#e39b2f', sweaterDark: '#b0731a' })
   },
   {
