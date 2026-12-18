@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0d1838">
+<!-- iPhone: gra dodana do ekranu początkowego otwiera się na pełnym ekranie, bez pasków Safari -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Wigilia">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<link rel="manifest" href="manifest.json">
+<title>Operacja: Wigilia</title>
+<style>
+  :root{--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px)}
+  .ios-tip{background:#ffffff1a;border:1px solid #ffffff33;border-radius:14px;padding:10px 14px;font-size:14px;max-width:420px}
+  html{min-height:100%;background:linear-gradient(#0d1838,#1e3366 70%,#2c4a85) fixed}
+  body{margin:0;font-family:system-ui,-apple-system,sans-serif;color:#fff;user-select:none;-webkit-user-select:none;
+    -webkit-tap-highlight-color:transparent}
+  .hidden{display:none!important}
+  .screen{min-height:100vh;box-sizing:border-box;padding:18px 14px 30px;display:flex;flex-direction:column;
+    align-items:center;gap:12px;text-align:center}
+  h1{font-size:30px;margin:6px 0 0} h2{margin:4px 0;font-size:24px}
+  button{font:inherit;font-size:18px;font-weight:700;padding:13px 22px;border-radius:16px;border:0;background:#e63946;
+    color:#fff;min-width:230px;box-shadow:0 4px 0 #a4232d;cursor:pointer}
+  button.sec{background:#2f4c86;box-shadow:0 4px 0 #1c315c}
+  button:active{transform:translateY(3px);box-shadow:none}
+  button:disabled{opacity:.45}
+  input{font-size:30px;text-align:center;letter-spacing:8px;width:190px;padding:8px;border-radius:12px;
+    border:2px solid #4a6ab0;background:#0f1a3a;color:#fff;text-transform:uppercase}
+  .col{display:flex;flex-direction:column;align-items:center;gap:12px}
+  .small{opacity:.75;font-size:14px;max-width:420px}
+  .msg{color:#ffd0d0;min-height:20px}
+
+  /* postacie w HTML */
+  .parade{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-end;gap:2px;max-width:640px}
+  .mini{display:flex;align-items:flex-end}
+  .mini svg,.pick-img svg,.pl-img svg{height:100%;width:auto;display:block;margin:0 auto}
+  .mini svg .eyes,.pick svg .eyes{transform-box:fill-box;transform-origin:center;animation:blink 4.5s infinite}
+  .mini:nth-child(odd) svg .eyes{animation-delay:1.7s}
+  @keyframes blink{0%,93%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}
+
+  .pick-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px;width:100%;max-width:640px}
+  .pick{background:radial-gradient(circle at 50% 40%,#5d7fbf,#2f4c86);border-radius:16px;padding:8px 4px 6px;cursor:pointer}
+  .pick-stage{height:96px;display:flex;align-items:flex-end;justify-content:center}
+  .pick-name{font-weight:800;margin-top:4px}
+  .pick.taken{opacity:.25;filter:grayscale(1)}
+  .pick.mine{outline:3px solid #ffd84d}
+
+  .lobby-top{display:flex;flex-wrap:wrap;gap:14px;justify-content:center;align-items:center}
+  .host-box{display:flex;gap:14px;align-items:center;background:#ffffff14;padding:10px 14px;border-radius:16px}
+  #qr{background:#fff;padding:4px;border-radius:10px;line-height:0}
+  #qr svg{width:130px;height:130px}
+  .code{font-size:40px;font-weight:800;letter-spacing:6px;color:#ffd84d}
+  .players{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;max-width:680px}
+  .pl{width:76px;background:#ffffff14;border-radius:12px;padding:6px 2px}
+  .pl-img{height:66px;display:flex;align-items:flex-end;justify-content:center}
+  .pl-name{font-size:13px;font-weight:700;margin-top:2px}
+  .pl.me{outline:2px solid #ffd84d}
+  .pl.off{opacity:.35}
+  .q{font-size:40px;opacity:.5}
+  .btn-row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+
+  /* gra */
+  #cv{position:fixed;inset:0;width:100%;height:100%;display:none;touch-action:none}
+  body.ingame{overflow:hidden}
+  body.ingame #cv{display:block}
+  #b-end{position:fixed;top:8px;right:calc(8px + var(--sar));min-width:0;padding:6px 12px;font-size:14px;z-index:5;
+    background:#00000066;box-shadow:none;display:none}
+  body.ingame #b-end:not(.hidden){display:block}
+  #rotate{position:fixed;inset:0;background:#0d1838;display:none;flex-direction:column;align-items:center;
+    justify-content:center;gap:12px;z-index:10;font-size:20px;text-align:center;padding:20px}
+  #rotate .ico{font-size:64px;animation:rot 2s ease-in-out infinite}
+  @keyframes rot{0%,30%{transform:rotate(0)}60%,100%{transform:rotate(90deg)}}
+  @media (orientation:portrait){ body.ingame #rotate{display:flex} }
+
+  /* karta roli */
+  #rolecard{position:fixed;inset:0;z-index:8;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:6px;text-align:center;padding:16px;background:rgba(13,24,56,.96)}
+  #rolecard.grinch{background:radial-gradient(circle,#3b1d4f,#140a1f)}
+  #rolecard.elf{background:radial-gradient(circle,#1d4f2f,#0a1f12)}
+  #rc-title{font-size:30px;font-weight:800}
+  #rc-img{height:110px} #rc-img svg{height:100%;width:auto}
+  #rc-mates{color:#ff8080;font-weight:700}
+
+  /* narada */
+  #meet{position:fixed;inset:0;z-index:7;background:rgba(10,14,34,.95);overflow-y:auto;padding:10px 14px 16px;
+    box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
+  .meet-head{display:flex;justify-content:space-between;align-items:center;width:100%;gap:10px;text-align:left}
+  .meet-title{font-size:19px;font-weight:800;color:#ffd84d}
+  .meet-timer{font-size:22px;font-weight:800;white-space:nowrap}
+  .meet-phase{font-size:16px;font-weight:700}
+  .alarm-big{font-size:90px;animation:pulse .5s infinite alternate}
+  @keyframes pulse{from{transform:scale(1)}to{transform:scale(1.2)}}
+  .mc-grid{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+  .mc{width:84px;background:#ffffff18;border-radius:12px;padding:6px 2px;position:relative;cursor:pointer}
+  .mc-img{height:56px;display:flex;justify-content:center;align-items:flex-end} .mc-img svg{height:100%;width:auto}
+  .mc-name{font-size:12px;font-weight:700}
+  .mc.dead{opacity:.3;pointer-events:none}
+  .mc.sel{outline:3px solid #ffd84d}
+  .mc.ej{outline:3px solid #ff6b6b;opacity:1}
+  .mc-ok{position:absolute;top:2px;right:6px;color:#7dff6b;font-weight:900}
+  .mc-votes{display:flex;flex-wrap:wrap;justify-content:center;min-height:4px}
+  .mini-v{display:inline-block;height:20px} .mini-v svg{height:100%;width:auto}
+  .meet-skip{font-size:13px;display:flex;align-items:center;gap:4px}
+  .meet-result{font-size:20px;font-weight:800}
+
+  /* minigra */
+  #mg{position:fixed;inset:0;z-index:6;background:#0d1838;touch-action:none}
+  #mg-cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+  #mg-x{position:absolute;top:8px;right:8px;min-width:0;width:44px;height:44px;padding:0;border-radius:22px;
+    font-size:20px;background:#00000080;box-shadow:none}
+
+  /* instrukcja */
+  #help{position:fixed;inset:0;z-index:12;background:rgba(10,14,34,.98);display:flex;flex-direction:column}
+  .help-top{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:10px 12px;flex-wrap:wrap}
+  .help-top h2{margin:0}
+  .help-top button{min-width:0;padding:10px 14px;font-size:16px}
+  #help-body{overflow-y:auto;padding:0 12px 20px;display:flex;flex-direction:column;gap:8px}
+  .help-sec{display:flex;gap:12px;align-items:flex-start;background:#ffffff10;border-radius:14px;padding:10px 12px;
+    text-align:left;transition:background .3s}
+  .help-sec.reading{background:#f2c23040;outline:2px solid #f2c230}
+  .help-ico{font-size:30px;line-height:1}
+  .help-title{font-weight:800;font-size:18px;margin-bottom:2px}
+  .help-text{font-size:15px;line-height:1.4}
+  .help-text b{color:#ffd84d}
+  .help-fold{display:block;background:#2f4c8655} .help-fold summary{cursor:pointer;display:flex;gap:10px;align-items:center;list-style:none}
+  .help-fold summary::-webkit-details-marker{display:none} .help-fold .help-text{margin-top:8px}
+
+  /* koniec gry */
+  #over{position:fixed;inset:0;z-index:9;background:rgba(10,14,34,.97);overflow-y:auto;padding:14px;box-sizing:border-box;
+    display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
+  #over-title{font-size:30px;font-weight:800}
+  .pl.gr{outline:3px solid #b04ad8;background:#5a1f7a55}
+  .pl-role{font-size:12px}
+
+  /* własne imię */
+  .nick-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center}
+  input.nick{font-size:18px;letter-spacing:0;text-transform:none;width:170px;padding:7px 10px}
+  .pick-edit{font-size:11px;opacity:.7}
+
+  /* ranking */
+  .rank{width:100%;max-width:460px;display:flex;flex-direction:column;gap:4px}
+  .rk-title{font-weight:800;font-size:17px;color:#ffd84d;margin-bottom:2px}
+  .rk{display:flex;align-items:center;gap:8px;background:#ffffff12;border-radius:10px;padding:3px 10px;text-align:left}
+  .rk.me{outline:2px solid #ffd84d}
+  .rk-pl{width:26px;font-weight:800}
+  .rk-img{height:30px;width:26px;display:flex;align-items:flex-end;justify-content:center} .rk-img svg{height:100%;width:auto}
+  .rk-nm{flex:1;font-weight:700}
+  .rk-w{font-size:12px;opacity:.7}
+  .rk-d{font-size:13px;font-weight:800;min-width:30px;text-align:right}
+  .rk-pts{font-weight:800;min-width:52px;text-align:right}
+  .pos{color:#8dff7a} .neg{color:#ff8a8a}
+  #over-mine{font-size:14px;max-width:520px}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<button id="b-end" class="hidden">⏹ Zakończ</button>
+<div id="rotate"><div class="ico">📱</div><div>Obróć telefon poziomo</div></div>
+
+<!-- KARTA ROLI (na starcie) -->
+<div id="rolecard" class="hidden">
+  <div class="small">🤫 Nie pokazuj nikomu!</div>
+  <div id="rc-title"></div>
+  <div id="rc-img"></div>
+  <div id="rc-text"></div>
+  <div id="rc-mates"></div>
+  <div class="small">stuknij, aby zamknąć</div>
+</div>
+
+<!-- MINIGRA -->
+<div id="mg" class="hidden"><canvas id="mg-cv"></canvas><button id="mg-x">✕</button></div>
+
+<!-- INSTRUKCJA -->
+<div id="help" class="hidden">
+  <div class="help-top">
+    <h2>📜 Jak grać?</h2>
+    <div class="btn-row">
+      <button id="b-listen">🔊 Posłuchaj Mikołaja</button>
+      <button id="b-help-close" class="sec">Zamknij</button>
+    </div>
+  </div>
+  <div id="help-body"></div>
+</div>
+
+<!-- NARADA -->
+<div id="meet" class="hidden"></div>
+
+<!-- KONIEC GRY -->
+<div id="over" class="hidden">
+  <div id="over-title"></div>
+  <div id="over-why"></div>
+  <div id="over-list" class="players"></div>
+  <div id="over-mine"></div>
+  <div id="over-rank" class="rank"></div>
+  <div id="over-host" class="btn-row">
+    <button id="b-again">🔁 Nowa gra</button>
+    <button id="b-tolobby" class="sec">Poczekalnia</button>
+  </div>
+  <div id="over-wait" class="small">Czekamy na gospodarza…</div>
+</div>
+
+<!-- MENU -->
+<div id="s-menu" class="screen">
+  <h1>🎄 Operacja: Wigilia 🎄</h1>
+  <div class="small">Kto ukradł Święta?</div>
+  <div id="ios-tip" class="ios-tip hidden">📱 <b>iPhone – pełny ekran:</b> stuknij <b>Udostępnij</b> (kwadrat ze strzałką)
+    → <b>Do ekranu początkowego</b> → <b>Dodaj</b>. Potem uruchamiaj grę z ikonki 🎄 – bez pasków przeglądarki.
+    Kod gry wpisz ręcznie przez „Dołącz do gry”. <u id="ios-more">Więcej…</u></div>
+  <div id="parade" class="parade"></div>
+  <div id="menu-main" class="col">
+    <button id="b-host">Stwórz grę</button>
+    <button id="b-join" class="sec">Dołącz do gry</button>
+    <button class="sec b-help">📜 Jak grać?</button>
+    <button class="sec b-voice">🔈 Lektor dla dzieci: WYŁ.</button>
+  </div>
+  <div id="menu-join" class="col hidden">
+    <input id="code-in" maxlength="4" placeholder="KOD" autocomplete="off" autocorrect="off" spellcheck="false">
+    <button id="b-go">Dołącz</button>
+    <button id="b-back" class="sec">Wróć</button>
+  </div>
+  <div id="menu-msg" class="msg"></div>
+</div>
+
+<!-- WYBÓR POSTACI -->
+<div id="s-pick" class="screen hidden">
+  <h2>Kim jesteś?</h2>
+  <div class="nick-row">
+    <span>✏️ Twoje imię:</span>
+    <input id="nick-in" class="nick" maxlength="12" placeholder="(jak postać)" autocomplete="off" autocorrect="off" spellcheck="false">
+  </div>
+  <div class="small">Gracie z gośćmi? Wpisz swoje imię i wybierz dowolną postać ✏️ – pokaże się nad nią w grze.
+    Puste pole = imię postaci. (Emma, Malou, Chilli i Niko zawsze mają swoje imiona.)</div>
+  <div id="pick-grid" class="pick-grid"></div>
+</div>
+
+<!-- POCZEKALNIA -->
+<div id="s-lobby" class="screen hidden">
+  <h2>Poczekalnia</h2>
+  <div class="lobby-top">
+    <div id="host-box" class="host-box">
+      <div id="qr"></div>
+      <div>
+        <div class="small">Kod gry</div>
+        <div id="lobby-code" class="code"></div>
+        <div class="small">Zeskanuj aparatem<br>albo wpisz kod</div>
+      </div>
+    </div>
+  </div>
+  <div id="lobby-count" class="small"></div>
+  <div id="lobby-players" class="players"></div>
+  <div id="host-ctrl" class="col">
+    <div class="small">Boty pomagają testować. Stuknij bota, żeby go usunąć.</div>
+    <div class="btn-row">
+      <button id="b-bot" class="sec">+ Dodaj bota</button>
+      <button id="b-start">▶ Start</button>
+    </div>
+  </div>
+  <div id="lobby-rank" class="rank"></div>
+  <button id="b-rank-reset" class="sec hidden" style="min-width:0;font-size:14px;padding:8px 14px">🧹 Nowy ranking</button>
+  <div id="client-wait" class="small"></div>
+  <div class="btn-row">
+    <button class="sec b-help">📜 Jak grać?</button>
+    <button class="sec b-voice">🔈 Lektor: WYŁ.</button>
+    <button id="b-change" class="sec">Zmień postać</button>
+  </div>
+  <div class="small">🤫 Cisza na mapie – gadamy tylko na naradzie!</div>
+</div>
+
+<!-- ROZŁĄCZONO -->
+<div id="s-lost" class="screen hidden">
+  <h2>Rozłączono</h2>
+  <div id="lost-msg" class="small"></div>
+  <button id="b-rejoin">Połącz ponownie</button>
+  <button class="sec" onclick="location.href=location.pathname">Menu</button>
+</div>
+
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<script src="characters.js"></script>
+<script src="net.js"></script>
+<script src="map.js"></script>
+<script src="game.js"></script>
+<script src="minigames.js"></script>
+<script src="voice.js"></script>
+<script src="help.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
