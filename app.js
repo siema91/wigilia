@@ -529,7 +529,15 @@ function stopView() {
 }
 
 let lastT = performance.now(), posAcc = 0;
+// pętla gry: błąd w jednej klatce nie może zatrzymać całej gry
+let tickErrs = 0;
 function tick(t) {
+  requestAnimationFrame(tick);
+  try { tickBody(t); } catch (e) {
+    if (tickErrs++ < 5) console.error('Błąd w klatce gry:', e);
+  }
+}
+function tickBody(t) {
   const dt = Math.min(0.05, Math.max(0.001, (t - lastT) / 1000)); lastT = t;
   if (App.role === 'host' && Host.sim) {
     const mp = App.view && App.view.getPos();
@@ -542,7 +550,6 @@ function tick(t) {
     if (posAcc >= 1 / 15) { posAcc = 0; const p = App.view.getPos(); if (p) Net.send({ t: 'pos', ...p }); }
   }
   if (App.view) App.view.frame(dt);
-  requestAnimationFrame(tick);
 }
 requestAnimationFrame(tick);
 

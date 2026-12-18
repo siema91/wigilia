@@ -986,7 +986,7 @@ const Game = (() => {
     }
 
     function drawPresent(pr) {
-      const z = zoom;
+      const c = CHAR_BY_ID[pr.owner], z = zoom;
       const x = (pr.x - camX) * z, y = (pr.y - camY) * z, w = 40 * z, h = 32 * z;
       ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(x, y, w * 0.6, h * 0.18, 0, 0, 7); ctx.fill();
       if (pr.st === 'o') {
