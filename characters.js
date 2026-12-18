@@ -11,7 +11,8 @@ const SKIN = '#f7d5bd', SKIN_SH = '#e3b08f';
 
 // ---------- Człowiek (szablon dla wszystkich osób) ----------
 // o.style: 'long' | 'bob' | 'ponytail' | 'short' | 'manLong'
-// o.len: długość włosów przy 'long' (y dolnej krawędzi), o.beard, o.belly, o.bow
+// o.len: długość włosów przy 'long' (y dolnej krawędzi), o.beard, o.belly, o.bow,
+// o.glasses (kolor oprawek), o.runner (spodenki i buty do biegania: { shorts, shoes })
 function personSVG(o) {
   const st = o.style || 'long';
   const H = `fill="${o.hair}" stroke="${o.hairDark}"`;
@@ -83,15 +84,37 @@ function personSVG(o) {
       <circle r="5" fill="${o.bow}" stroke="#00000033" stroke-width="2"/>
     </g>` : '';
 
+  // okulary
+  const glasses = o.glasses ? `
+    <g fill="#ffffff2a" stroke="${o.glasses}" stroke-width="3.5">
+      <circle cx="80" cy="102" r="14"/><circle cx="120" cy="102" r="14"/>
+    </g>
+    <path d="M94,100 Q100,95 106,100 M66,99 L48,95 M134,99 L152,95" stroke="${o.glasses}" stroke-width="3.5" fill="none" stroke-linecap="round"/>` : '';
+
+  // nogi: zwykłe spodnie albo spodenki do biegania z gołymi łydkami i sportowymi butami
+  const R = o.runner;
+  const legs = R ? `
+    <rect x="78" y="240" width="16" height="26" rx="7" fill="${SKIN}" stroke="${SKIN_SH}" stroke-width="2"/>
+    <rect x="78" y="256" width="16" height="7" fill="#fff"/>
+    <rect x="106" y="240" width="16" height="26" rx="7" fill="${SKIN}" stroke="${SKIN_SH}" stroke-width="2"/>
+    <rect x="106" y="256" width="16" height="7" fill="#fff"/>
+    <path d="M71,222 H129 L131,247 Q117,250 103,246 L100,238 L97,246 Q83,250 69,247 Z" fill="${R.shorts}" stroke="#00000044" stroke-width="2.5" stroke-linejoin="round"/>
+    <path d="M73,234 L71,246 M127,234 L129,246" stroke="#fff" stroke-width="2.5" fill="none" opacity=".8"/>
+    <ellipse cx="84" cy="269" rx="18" ry="8" fill="${R.shoes}" stroke="#00000044" stroke-width="2"/>
+    <ellipse cx="116" cy="269" rx="18" ry="8" fill="${R.shoes}" stroke="#00000044" stroke-width="2"/>
+    <path d="M67,273 Q84,279 101,273 M99,273 Q116,279 133,273" stroke="#fff" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+    <path d="M78,266 L88,266 M110,266 L120,266" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>` : `
+    <rect x="76" y="222" width="20" height="44" rx="8" fill="#3b3f5c"/>
+    <rect x="104" y="222" width="20" height="44" rx="8" fill="#3b3f5c"/>
+    <ellipse cx="84" cy="268" rx="17" ry="9" fill="#6b4430"/>
+    <ellipse cx="116" cy="268" rx="17" ry="9" fill="#6b4430"/>`;
+
   return `
 <svg viewBox="0 0 200 282" xmlns="http://www.w3.org/2000/svg">
   <g class="body">
     ${hairBack}
     <!-- nogi i buty -->
-    <rect x="76" y="222" width="20" height="44" rx="8" fill="#3b3f5c"/>
-    <rect x="104" y="222" width="20" height="44" rx="8" fill="#3b3f5c"/>
-    <ellipse cx="84" cy="268" rx="17" ry="9" fill="#6b4430"/>
-    <ellipse cx="116" cy="268" rx="17" ry="9" fill="#6b4430"/>
+    ${legs}
     <!-- ręce -->
     <g class="arm-l">
       <path d="M62,156 Q40,176 44,212" stroke="${o.sweaterDark}" stroke-width="27" fill="none" stroke-linecap="round"/>
@@ -127,6 +150,7 @@ function personSVG(o) {
     <path d="M100,107 q-3,6 2,7" stroke="${SKIN_SH}" stroke-width="2.5" fill="none" stroke-linecap="round"/>
     ${beard}
     ${mouth}
+    ${glasses}
     <!-- włosy z przodu -->
     ${sideLocks}
     ${front}
@@ -282,6 +306,14 @@ const CHARACTERS = [
                            sweater: '#8e2b44', sweaterDark: '#5f1a2c' })
   },
   {
+    id: 'adam', name: 'Adam', kind: 'person', height: 0.97,
+    desc: 'blondyn w okularach, biegacz',
+    hello: 'Kto pierwszy do mety?',
+    svg: () => personSVG({ style: 'short', hair: '#e6c15c', hairDark: '#b8912f', glasses: '#2b2b3a',
+                           runner: { shorts: '#26324f', shoes: '#ff5a36' },
+                           sweater: '#5f8f2a', sweaterDark: '#3f651a' })
+  },
+  {
     id: 'emma', name: 'Emma', kind: 'person', height: 0.82,
     desc: '10 lat, długie blond włosy',
     hello: 'Cześć, jestem Emma!',
@@ -318,6 +350,7 @@ Object.assign(CHAR_BY_ID.danio, { color: '#2f5fae', gen: 'Danio' });
 Object.assign(CHAR_BY_ID.gosia, { color: '#8b5cc7', gen: 'Gosi' });
 Object.assign(CHAR_BY_ID.danusia, { color: '#d96a9a', gen: 'Danusi' });
 Object.assign(CHAR_BY_ID.piotr, { color: '#8e2b44', gen: 'Piotra' });
+Object.assign(CHAR_BY_ID.adam, { color: '#5f8f2a', gen: 'Adama' });
 Object.assign(CHAR_BY_ID.emma, { color: '#d64045', gen: 'Emmy' });
 Object.assign(CHAR_BY_ID.malou, { color: '#3aa169', gen: 'Malou' });
 Object.assign(CHAR_BY_ID.chilli, { color: '#9a9086', gen: 'Chilli' });
