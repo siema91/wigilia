@@ -97,6 +97,37 @@ HELP.unshift(HELP.pop());
 const Help = (() => {
   let reading = false, audio = null, idx = 0;
 
+  // widoki okna: 'menu' (3 przyciski), 'read', 'film', 'iphone'
+  const VIEW_TITLE = { menu: '📜 Jak grać?', read: '📖 Czytaj', film: '🎬 Obejrzyj', iphone: '📱 iPhone' };
+  let view = 'menu';
+  const $h = id => document.getElementById(id);
+
+  function setView(v) {
+    if (view === 'film' && v !== 'film') $h('help-video').pause();
+    if (view === 'read' && v !== 'read') stop();
+    view = v;
+    $h('help-menu').classList.toggle('hidden', v !== 'menu');
+    $h('help-body').classList.toggle('hidden', v !== 'read' && v !== 'iphone');
+    $h('help-film').classList.toggle('hidden', v !== 'film');
+    $h('b-help-back').classList.toggle('hidden', v === 'menu');
+    $h('b-listen').classList.toggle('hidden', v !== 'read');
+    $h('help-h').textContent = VIEW_TITLE[v];
+    if (v === 'read' || v === 'iphone') {
+      // w "Czytaj" bez sekcji o iPhonie; w "iPhone" tylko ona, od razu rozwinięta
+      document.querySelectorAll('#help-body .help-sec').forEach(el => {
+        const isPh = el.classList.contains('help-fold');
+        el.classList.toggle('hidden', v === 'read' ? isPh : !isPh);
+        if (isPh) el.open = true;
+      });
+      $h('help-body').scrollTop = 0;
+    }
+    if (v === 'film') {
+      const vid = $h('help-video');
+      if (!vid.getAttribute('src')) vid.src = 'instrukcja.mp4';   // film ładuje się dopiero teraz
+      const p = vid.play(); if (p && p.catch) p.catch(() => {});
+    }
+  }
+
   function render() {
     document.getElementById('help-body').innerHTML = HELP.map((h, i) => h.fold ? `
       <details class="help-sec help-fold" id="help-${i}" data-id="${h.id}">
@@ -172,11 +203,13 @@ const Help = (() => {
   function open(sec) {
     render();
     document.getElementById('help').classList.remove('hidden');
-    document.getElementById('help-body').scrollTop = 0;
-    const el = typeof sec === 'string' && document.querySelector(`.help-fold[data-id="${sec}"]`);
-    if (el) { el.open = true; setTimeout(() => el.scrollIntoView({ block: 'start' }), 50); }
+    view = 'menu';
+    setView(sec === 'iphone' ? 'iphone' : VIEW_TITLE[sec] ? sec : 'menu');
   }
-  function close() { stop(); document.getElementById('help').classList.add('hidden'); }
+  function close() { stop(); $h('help-video').pause(); document.getElementById('help').classList.add('hidden'); }
+
+  document.querySelectorAll('.help-opt').forEach(b => b.onclick = () => setView(b.dataset.v));
+  $h('b-help-back').onclick = () => setView('menu');
 
   // niektóre telefony wczytują listę głosów z opóźnieniem
   if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = () => {};

@@ -128,6 +128,14 @@
   .help-text b{color:#ffd84d}
   .help-fold{display:block;background:#2f4c8655} .help-fold summary{cursor:pointer;display:flex;gap:10px;align-items:center;list-style:none}
   .help-fold summary::-webkit-details-marker{display:none} .help-fold .help-text{margin-top:8px}
+  /* wybór: czytaj / obejrzyj / iPhone */
+  #help-menu{flex:1;display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:center;padding:6px 12px 20px;overflow-y:auto}
+  .help-opt{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;width:200px;padding:18px 10px;font-size:20px}
+  .help-opt .big{font-size:44px;line-height:1}
+  .help-opt .small{font-weight:400;font-size:13px}
+  #help-film{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:0 10px 10px}
+  #help-video{max-width:100%;max-height:100%;width:auto;height:auto;border-radius:12px;background:#000}
+  .help-top .hl{display:flex;gap:8px;align-items:center}
 
   /* koniec gry */
   #over{position:fixed;inset:0;z-index:9;background:rgba(10,14,34,.97);overflow-y:auto;padding:14px;box-sizing:border-box;
@@ -137,6 +145,7 @@
   .pl-role{font-size:12px}
 
   /* własne imię */
+  .b-menu{position:absolute;left:calc(10px + var(--sal));top:10px;z-index:2;min-width:0;padding:8px 14px;font-size:15px}
   .nick-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center}
   input.nick{font-size:18px;letter-spacing:0;text-transform:none;width:170px;padding:7px 10px}
   .pick-edit{font-size:11px;opacity:.7}
@@ -177,13 +186,24 @@
 <!-- INSTRUKCJA -->
 <div id="help" class="hidden">
   <div class="help-top">
-    <h2>📜 Jak grać?</h2>
+    <div class="hl">
+      <button id="b-help-back" class="sec hidden">← Wróć</button>
+      <h2 id="help-h">📜 Jak grać?</h2>
+    </div>
     <div class="btn-row">
-      <button id="b-listen">🔊 Posłuchaj Mikołaja</button>
+      <button id="b-listen" class="hidden">🔊 Posłuchaj Mikołaja</button>
       <button id="b-help-close" class="sec">Zamknij</button>
     </div>
   </div>
-  <div id="help-body"></div>
+  <div id="help-menu">
+    <button class="help-opt" data-v="read"><span class="big">📖</span>Czytaj<span class="small">i posłuchaj Mikołaja</span></button>
+    <button class="help-opt" data-v="film"><span class="big">🎬</span>Obejrzyj<span class="small">film-instrukcja (5 min)</span></button>
+    <button class="help-opt sec" data-v="iphone"><span class="big">📱</span>iPhone<span class="small">cały ekran – dla dorosłych</span></button>
+  </div>
+  <div id="help-body" class="hidden"></div>
+  <div id="help-film" class="hidden">
+    <video id="help-video" controls playsinline preload="none" poster="instrukcja.jpg"></video>
+  </div>
 </div>
 
 <!-- NARADA -->
@@ -227,6 +247,7 @@
 
 <!-- WYBÓR POSTACI -->
 <div id="s-pick" class="screen hidden">
+  <button class="sec b-menu">← Menu</button>
   <h2>Kim jesteś?</h2>
   <div class="nick-row">
     <span>✏️ Twoje imię:</span>
@@ -239,6 +260,7 @@
 
 <!-- POCZEKALNIA -->
 <div id="s-lobby" class="screen hidden">
+  <button class="sec b-menu">← Menu</button>
   <h2>Poczekalnia</h2>
   <div class="lobby-top">
     <div id="host-box" class="host-box">
@@ -278,15 +300,15 @@
   <button class="sec" onclick="location.href=location.pathname">Menu</button>
 </div>
 
-<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js?v=12182153"></script>
-<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js?v=12182153"></script>
-<script src="characters.js?v=12182153"></script>
-<script src="net.js?v=12182153"></script>
-<script src="map.js?v=12182153"></script>
-<script src="game.js?v=12182153"></script>
-<script src="minigames.js?v=12182153"></script>
-<script src="voice.js?v=12182153"></script>
-<script src="help.js?v=12182153"></script>
-<script src="app.js?v=12182153"></script>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js?v=12191447"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js?v=12191447"></script>
+<script src="characters.js?v=12191447"></script>
+<script src="net.js?v=12191447"></script>
+<script src="map.js?v=12191447"></script>
+<script src="game.js?v=12191447"></script>
+<script src="minigames.js?v=12191447"></script>
+<script src="voice.js?v=12191447"></script>
+<script src="help.js?v=12191447"></script>
+<script src="app.js?v=12191447"></script>
 </body>
 </html>

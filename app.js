@@ -579,6 +579,14 @@ $('pick-grid').onclick = e => {
 };
 $('b-rank-reset').onclick = () => { if (confirm('Wyzerować ranking i zacząć liczyć od nowa?')) hostResetRank(); };
 $('b-change').onclick = () => { App.phase = 'pick'; show('s-pick'); };
+// powrót do menu z wyboru postaci i z poczekalni: rozłączamy się i zaczynamy od nowa
+function goMenu() {
+  const others = App.role === 'host' && Host.players.some(p => p.id !== cid && !p.bot && p.online);
+  if (others && !confirm('Wyjść do menu? Gra zostanie zamknięta, a pozostali gracze rozłączeni.')) return;
+  try { if (Net.peer) Net.peer.destroy(); } catch (e) {}
+  location.href = location.pathname;
+}
+document.querySelectorAll('.b-menu').forEach(b => b.onclick = goMenu);
 $('b-bot').onclick = hostAddBot;
 $('b-start').onclick = () => { goFullscreen(); hostStartGame(); };
 $('b-end').onclick = () => { if (confirm('Zakończyć grę dla wszystkich?')) hostStopGame(); };
