@@ -565,7 +565,7 @@ $('b-back').onclick = () => { $('menu-join').classList.add('hidden'); $('menu-ma
 $('b-go').onclick = () => { goFullscreen(); startJoin($('code-in').value); };
 $('code-in').addEventListener('keydown', e => { if (e.key === 'Enter') $('b-go').click(); });
 
-// własne imię – pamiętane na tym telefonie; nie dotyczy Emmy, Malou, Chilli i Niko
+// własne imię – pamiętane na tym telefonie; nie dotyczy Emmy, Malou, Chilli i Miko
 $('nick-in').value = localStorage.getItem('wig-nick') || '';
 $('nick-in').addEventListener('input', () => localStorage.setItem('wig-nick', cleanNick($('nick-in').value)));
 $('pick-grid').onclick = e => {

@@ -216,7 +216,7 @@ function chilliSVG() {
 </svg>`;
 }
 
-// ---------- Niko – czarny kot z białym krawatem ----------
+// ---------- Miko – czarny kot z białym krawatem ----------
 function nikoSVG() {
   const fur = '#22222a', edge = '#44445a';
   return `
@@ -334,7 +334,7 @@ const CHARACTERS = [
     svg: chilliSVG
   },
   {
-    id: 'niko', name: 'Niko', kind: 'pet', height: 0.6,
+    id: 'niko', name: 'Miko', kind: 'pet', height: 0.6,
     desc: 'czarny kot z białym krawatem',
     hello: 'Miau… 😼',
     svg: nikoSVG
@@ -354,9 +354,9 @@ Object.assign(CHAR_BY_ID.adam, { color: '#5f8f2a', gen: 'Adama' });
 Object.assign(CHAR_BY_ID.emma, { color: '#d64045', gen: 'Emmy' });
 Object.assign(CHAR_BY_ID.malou, { color: '#3aa169', gen: 'Malou' });
 Object.assign(CHAR_BY_ID.chilli, { color: '#9a9086', gen: 'Chilli' });
-Object.assign(CHAR_BY_ID.niko, { color: '#33333d', gen: 'Niko' });
+Object.assign(CHAR_BY_ID.niko, { color: '#33333d', gen: 'Miko' });
 
-// własne imię gracza (gdy postacią gra ktoś spoza rodziny); Emma, Malou, Chilli i Niko zostają sobą
+// własne imię gracza (gdy postacią gra ktoś spoza rodziny); Emma, Malou, Chilli i Miko zostają sobą
 const NICK_FIXED = ['emma', 'malou', 'chilli', 'niko'];
 const CHAR_NICK = {};                       // id postaci → imię wpisane przez gracza
 function cleanNick(s) { return String(s || '').replace(/[<>&"'`]/g, '').replace(/\s+/g, ' ').trim().slice(0, 12); }

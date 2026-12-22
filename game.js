@@ -285,7 +285,7 @@ const Game = (() => {
     let tasksDone = 0;
     const myOpenTasks = p => MAP.tasks.filter(t => p.tasks.includes(t.id) && !p.done.includes(t.id));
 
-    // Chilli i Niko chodzą jako ozdoba, jeśli nikt nimi nie gra
+    // Chilli i Miko chodzą jako ozdoba, jeśli nikt nimi nie gra
     const used = new Set(players.map(p => p.char));
     const npcs = [];
     if (!used.has('chilli')) npcs.push({ id: 'chilli', char: 'chilli', x: 1250 * MAP.s, y: 1000 * MAP.s, moving: false, brain: newBrain(), speed: 170 });
