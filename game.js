@@ -253,7 +253,7 @@ const Game = (() => {
   }
 
   // io.toAll(msg) – do wszystkich (łącznie z gospodarzem), io.toOne(id, msg) – do jednego gracza
-  function createSim(players, io) {
+  function createSim(players, io, weights = {}) {
     const n = players.length;
     const ps = {};
     players.forEach(p => ps[p.id] = {
@@ -266,7 +266,10 @@ const Game = (() => {
     // role: 4–6 graczy = 1 Grinch, 7–8 = 2 Grinche
     const gCount = n >= 7 ? 2 : 1;
     const forced = players.filter(p => p.forceGrinch).map(p => p.id);   // tylko tryb testowy
-    forced.concat(shuffle(players.filter(p => !p.forceGrinch).map(p => p.id))).slice(0, gCount).forEach(id => ps[id].role = 'grinch');
+    // losowanie z wagami: kto niedawno był Grinchem, ma mniejszą szansę (ale nigdy zerową)
+    const draw = players.filter(p => !p.forceGrinch).map(p => ({ id: p.id, k: -Math.log(1 - Math.random()) / (weights[p.id] || 1) }))
+      .sort((a, b) => a.k - b.k).map(o => o.id);
+    forced.concat(draw).slice(0, gCount).forEach(id => ps[id].role = 'grinch');
 
     // imienne prezenty – tyle, ilu graczy; najpierw po jednym w każdym pokoju, potem reszta losowo
     const byRoom = {};
@@ -654,6 +657,7 @@ const Game = (() => {
 
     return {
       target,
+      grinches: () => all().filter(p => p.role === 'grinch').map(p => p.id),
       presentsInfo: () => presents.map(q => ({ x: q.x, y: q.y, owner: q.owner })),
       update(dt) {
         if (phase === 'over') return;

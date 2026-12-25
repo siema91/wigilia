@@ -224,6 +224,21 @@ function hostRemove(id) {
   if (i > 0) { Host.players.splice(i, 1); hostBroadcastLobby(); }
 }
 
+// kto był Grinchem w dwóch ostatnich grach (z tego samego wieczoru) – żeby role się zmieniały
+const GRINCH_W = [0.25, 0.6];                       // waga w losowaniu: ostatnia gra, przedostatnia gra (normalnie 1)
+function grinchHist() {
+  try { const r = JSON.parse(localStorage.getItem('wig-grinch')); if (r && Date.now() - r.at < 6 * 3600e3) return r.list; } catch (e) {}
+  return [];
+}
+function grinchWeights() {
+  const w = {};
+  grinchHist().forEach((ids, i) => ids.forEach(id => { w[id] = (w[id] || 1) * GRINCH_W[i]; }));
+  return w;
+}
+function grinchSave(ids) {
+  try { localStorage.setItem('wig-grinch', JSON.stringify({ at: Date.now(), list: [ids, ...grinchHist()].slice(0, 2) })); } catch (e) {}
+}
+
 function hostStartGame() {
   const gp = [];
   for (const p of Host.players) {
@@ -235,7 +250,8 @@ function hostStartGame() {
   const small = gp.length <= 5;          // 4–5 graczy: mniejsza mapa
   setMapSize(small);
   spawnPoints(gp.length).forEach((s, i) => { gp[i].x = s.x; gp[i].y = s.y; });
-  Host.sim = Game.createSim(gp, io);
+  Host.sim = Game.createSim(gp, io, grinchWeights());
+  grinchSave(Host.sim.grinches());
   Host.startMsg = { t: 'start', small, players: gp, presents: Host.sim.presentsInfo(), target: Host.sim.target };
   Host.phase = 'game';
   hostBroadcastLobby();
