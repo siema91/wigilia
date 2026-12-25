@@ -207,7 +207,7 @@ const Game = (() => {
   const SAB_T = { light: 25, snow: 15, deer: 30 };
   const SAB_CD = 30, SAB_START = 20, SAB_AFTER_MEET = 15;
   const SNOW_SLOW = 0.6;                  // śnieżyca zwalnia wszystkich TAK SAMO (Grincha też), żeby go nie zdradzała
-  const GHOST_IDLE = 60;                  // duszek-Elf, który tyle sekund nie robi zadań, przestaje blokować Magię Świąt
+  const GHOST_IDLE = 90;                  // duszek-Elf, który tyle sekund nie robi zadań, przestaje blokować Magię Świąt
   const OFF_GRACE = 20;                   // po tylu sekundach bez telefonu zadania gracza przestają blokować Magię Świąt
 
   function shuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
