@@ -31,7 +31,7 @@ const HELP = [
   },
   {
     icon: '😈', title: 'Grinch',
-    text: 'Podchodzi do cudzego prezentu i wciska <b>UKRADNIJ</b>. Po kradzieży musi odczekać <b>40 sekund</b>, zanim ukradnie znowu (dwaj Grinche czekają razem). Najlepiej kraść, gdy <b>nikt nie patrzy</b> – kto stoi obok, zobaczy zielony obłoczek! Grinch może też sam zgłosić pustą paczkę, żeby nikt go nie podejrzewał.',
+    text: 'Podchodzi do cudzego prezentu i wciska <b>UKRADNIJ</b>. Po kradzieży musi odczekać <b>35 sekund</b>, zanim ukradnie znowu (dwaj Grinche czekają razem). Najlepiej kraść, gdy <b>nikt nie patrzy</b> – kto stoi obok, zobaczy zielony obłoczek! Grinch może też sam zgłosić pustą paczkę, żeby nikt go nie podejrzewał.',
     say: 'Grinch podchodzi do prezentu i naciska Ukradnij. Potem musi chwilę poczekać, zanim ukradnie następny. Grinch musi uważać! Jeśli ktoś stoi obok, zobaczy zielony obłoczek i będzie wiedział, kto kradł. Sprytny Grinch może nawet sam zgłosić kradzież, żeby nikt go nie podejrzewał.'
   },
   {
@@ -41,12 +41,12 @@ const HELP = [
   },
   {
     icon: '⚡', title: 'Sabotaże',
-    text: 'Grinch ma fioletowy przycisk <b>SABOTAŻ</b> (raz na ok. 35 sekund):<br>' +
+    text: 'Grinch ma fioletowy przycisk <b>SABOTAŻ</b> (raz na ok. 30 sekund):<br>' +
       '💡 <b>Zgaszone światło</b> – Elfy widzą tylko kawałek wokół siebie. Naprawa: podejdź do <b>⚡ bezpieczników w Holu</b> i wciśnij <b>NAPRAW</b> (samo wraca po 25 s).<br>' +
-      '❄️ <b>Śnieżyca</b> – przez 12 sekund wszyscy idą <b>dużo wolniej</b>… oprócz Grincha!<br>' +
+      '❄️ <b>Śnieżyca</b> – przez 15 sekund wszyscy idą <b>wolniej</b> i wyglądają jak <b>bałwany bez imion</b>. Tylko Grinch wie, kto jest kim!<br>' +
       '🦌 <b>Ucieczka Reniferów</b> – <b>NAJGROŹNIEJSZY!</b> W 30 sekund kilka osób musi stanąć razem w <b>bramie zagrody w Stajni</b>: przy 4–5 graczach <b>2</b>, przy 6–7 <b>3</b>, przy 8 <b>4</b> (ile – pisze na ekranie). Jak nie zdążą – <b>Grinch wygrywa!</b> W tym czasie dzwonek nie działa.<br>' +
       'Duszek-Grinch też może psocić, ale tylko światłem i śnieżycą.',
-    say: 'Grinch potrafi też psocić! Może zgasić światło. Wtedy jest ciemno i widać tylko kawałek wokół siebie. Żeby to naprawić, biegnijcie do bezpieczników w Holu, tam gdzie świeci żółta błyskawica, i naciśnijcie Napraw. Grinch może też wywołać śnieżycę. Wtedy wszyscy chodzą wolniej, tylko nie Grinch! A najgorsza psota to ucieczka reniferów. Wtedy wszystko miga na czerwono. Szybko! Dwie osoby muszą razem stanąć w bramie zagrody w Stajni. Macie tylko trzydzieści sekund! Jeśli nie zdążycie, renifery uciekną i Grinch wygra.'
+    say: 'Grinch potrafi też psocić! Może zgasić światło. Wtedy jest ciemno i widać tylko kawałek wokół siebie. Żeby to naprawić, biegnijcie do bezpieczników w Holu, tam gdzie świeci żółta błyskawica, i naciśnijcie Napraw. Grinch może też wywołać śnieżycę. Wtedy wszyscy chodzą wolniej i wyglądają jak bałwany, więc nie wiadomo, kto jest kim! A najgorsza psota to ucieczka reniferów. Wtedy wszystko miga na czerwono. Szybko! Dwie osoby muszą razem stanąć w bramie zagrody w Stajni. Macie tylko trzydzieści sekund! Jeśli nie zdążycie, renifery uciekną i Grinch wygra.'
   },
   {
     icon: '🔔', title: 'Narada',

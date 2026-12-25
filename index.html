@@ -232,6 +232,7 @@
     Kod gry wpisz ręcznie przez „Dołącz do gry”. <u id="ios-more">Więcej…</u></div>
   <div id="parade" class="parade"></div>
   <div id="menu-main" class="col">
+    <button id="b-last" class="hidden"></button>
     <button id="b-host">Stwórz grę</button>
     <button id="b-join" class="sec">Dołącz do gry</button>
     <button class="sec b-help">📜 Jak grać?</button>
@@ -292,6 +293,14 @@
   <div class="small">🤫 Cisza na mapie – gadamy tylko na naradzie!</div>
 </div>
 
+<!-- POWRÓT DO GRY -->
+<div id="s-who" class="screen hidden">
+  <h2>Wracasz do gry? Kim jesteś?</h2>
+  <div class="small">Stuknij swoją postać. Nie wybieraj cudzej – zobaczysz jej rolę!</div>
+  <div id="who-list" class="players"></div>
+  <button id="b-who-new" class="sec">Jestem nowy – zagram w następnej rundzie</button>
+</div>
+
 <!-- ROZŁĄCZONO -->
 <div id="s-lost" class="screen hidden">
   <h2>Rozłączono</h2>
@@ -300,15 +309,15 @@
   <button class="sec" onclick="location.href=location.pathname">Menu</button>
 </div>
 
-<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js?v=12221720"></script>
-<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js?v=12221720"></script>
-<script src="characters.js?v=12221720"></script>
-<script src="net.js?v=12221720"></script>
-<script src="map.js?v=12221720"></script>
-<script src="game.js?v=12221720"></script>
-<script src="minigames.js?v=12221720"></script>
-<script src="voice.js?v=12221720"></script>
-<script src="help.js?v=12221720"></script>
-<script src="app.js?v=12221720"></script>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js?v=12251800"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js?v=12251800"></script>
+<script src="characters.js?v=12251800"></script>
+<script src="net.js?v=12251800"></script>
+<script src="map.js?v=12251800"></script>
+<script src="game.js?v=12251800"></script>
+<script src="minigames.js?v=12251800"></script>
+<script src="voice.js?v=12251800"></script>
+<script src="help.js?v=12251800"></script>
+<script src="app.js?v=12251800"></script>
 </body>
 </html>

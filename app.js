@@ -5,9 +5,14 @@ const $ = id => document.getElementById(id);
 const MAX_PLAYERS = 8;
 const params = new URLSearchParams(location.search);
 
-// identyfikator tego telefonu (przetrwa odświeżenie karty – pozwala wrócić do gry)
-let cid = sessionStorage.getItem('wig-cid');
-if (!cid) { cid = Math.random().toString(36).slice(2, 10); sessionStorage.setItem('wig-cid', cid); }
+// identyfikator tego telefonu – w pamięci telefonu, więc przetrwa też zamknięcie aplikacji (powrót do gry)
+let cid;
+function setCid(v) {
+  cid = v;
+  try { sessionStorage.setItem('wig-cid', v); localStorage.setItem('wig-cid', v); } catch (e) {}
+}
+const newCid = () => Math.random().toString(36).slice(2, 10);
+setCid(sessionStorage.getItem('wig-cid') || localStorage.getItem('wig-cid') || newCid());
 
 const App = { role: null, myId: cid, code: null, players: [], phase: 'menu', hostPhase: 'lobby', view: null,
               start: null, gameRole: null, meet: null, myVote: null };
@@ -86,26 +91,28 @@ function hostBroadcastLobby() {
 
 function freeChars() { return CHARACTERS.filter(c => !Host.players.some(p => p.char === c.id)); }
 
+// Kto żyje: goście co 3 s wysyłają "ping". Cisza przez 10 s = telefon wypadł (uśpiony, zamknięta aplikacja).
+const PING_MS = 3000, STALE_MS = 4500, DEAD_MS = 10000;
+const seen = {};                                    // peer -> kiedy ostatnio się odezwał (tylko telefony, które pingują)
+let hostTick = performance.now();
+setInterval(() => {
+  const now = performance.now(), gap = now - hostTick; hostTick = now;
+  if (App.role !== 'host') return;
+  if (gap > 5000) { for (const k in seen) seen[k] = now; return; }   // to telefon gospodarza spał – dajmy gościom czas
+  for (const k in seen) if (now - seen[k] > DEAD_MS) { Net.drop(k); hostOnLeave(k); }
+}, 2000);
+
+const offlineList = () => Host.players.filter(p => !p.online && !p.bot && p.char && p.id !== cid &&
+  (Host.phase !== 'game' || Host.startMsg.players.some(x => x.id === p.id))).map(p => ({ id: p.id, char: p.char, nm: p.nm || '' }));
+
 function hostOnMsg(peer, m) {
-  if (m.t === 'hello') {
-    let p = Host.players.find(x => x.id === m.cid);
-    if (!p) {
-      if (Host.players.length >= MAX_PLAYERS) {
-        const bot = Host.players.filter(x => x.bot).pop();
-        if (bot) Host.players.splice(Host.players.indexOf(bot), 1);
-        else { Net.sendTo(peer, { t: 'full' }); return; }
-      }
-      p = { id: m.cid, char: null };
-      Host.players.push(p);
-    }
-    p.online = true;
-    Host.peerToId[peer] = m.cid;
-    hostBroadcastLobby();
-    // powrót do trwającej gry (np. po wygaszeniu ekranu)
-    if (Host.phase === 'game' && Host.startMsg && Host.startMsg.players.some(x => x.id === m.cid)) {
-      Net.sendTo(peer, { ...Host.startMsg, players: Host.startMsg.players.map(x => ({ ...x, ...(Host.sim.pos(x.id) || {}) })) });
-      Host.sim.rejoin(m.cid);
-    }
+  if (m.t === 'ping') { seen[peer] = performance.now(); Net.sendTo(peer, { t: 'pong' }); return; }
+  if (peer in seen) seen[peer] = performance.now();
+  if (m.t === 'hello') { hostHello(peer, m, 0); return; }
+  if (m.t === 'take') {                             // "to ja!" – przejęcie postaci rozłączonego gracza
+    const p = offlineList().find(x => x.id === m.id);
+    if (p) { Net.sendTo(peer, { t: 'youare', cid: p.id }); hostHello(peer, { cid: p.id }, 0); }
+    else hostHello(peer, { cid: m.cid, fresh: !m.id }, 0);
     return;
   }
   const id = Host.peerToId[peer];
@@ -115,10 +122,53 @@ function hostOnMsg(peer, m) {
   else if (m.t === 'act' && Host.sim) Host.sim.act(id, m.kind, m.target);
 }
 
+function hostHello(peer, m, tries) {
+  if (!Net.conns[peer]) return;                     // rozłączył się, zanim odpowiedzieliśmy
+  if (m.cid === cid) {                              // druga karta na telefonie gospodarza
+    m = { ...m, cid: newCid() }; Net.sendTo(peer, { t: 'youare', cid: m.cid });
+  }
+  let p = Host.players.find(x => x.id === m.cid);
+  if (!p) {
+    const inGame = Host.phase === 'game', full = Host.players.length >= MAX_PLAYERS;
+    if (!m.fresh && (inGame || full)) {
+      // może to ktoś, kto wypadł, ale ma inny telefon / wyczyszczoną pamięć – niech wskaże swoją postać
+      const off = offlineList();
+      if (off.length) { Net.sendTo(peer, { t: 'who', list: off, full: full && !Host.players.some(x => x.bot) }); return; }
+      const now = performance.now();
+      if (tries < 4 || tries < 10 && Object.keys(seen).some(k => Host.peerToId[k] && now - seen[k] > STALE_MS)) {
+        setTimeout(() => hostHello(peer, m, tries + 1), 1200); return;   // może ktoś właśnie wypadł i zaraz to zauważymy
+      }
+    }
+    if (full) {
+      const bot = Host.players.filter(x => x.bot).pop();
+      const gone = Host.phase === 'lobby' && Host.players.find(x => !x.online && x.id !== cid);
+      const out = bot || gone;
+      if (out) Host.players.splice(Host.players.indexOf(out), 1);
+      else { Net.sendTo(peer, { t: 'full' }); return; }
+    }
+    p = { id: m.cid, char: null };
+    Host.players.push(p);
+  }
+  // stare połączenie tego samego gracza przestaje się liczyć
+  for (const k of Object.keys(Host.peerToId)) if (k !== peer && Host.peerToId[k] === m.cid) { delete Host.peerToId[k]; delete seen[k]; Net.drop(k); }
+  p.online = true;
+  Host.peerToId[peer] = m.cid;
+  if (Host.sim) Host.sim.setOnline(m.cid, true);
+  hostBroadcastLobby();
+  // powrót do trwającej gry (np. po wygaszeniu ekranu)
+  if (Host.phase === 'game' && Host.startMsg && Host.startMsg.players.some(x => x.id === m.cid)) {
+    Net.sendTo(peer, { ...Host.startMsg, players: Host.startMsg.players.map(x => ({ ...x, ...(Host.sim.pos(x.id) || {}) })) });
+    Host.sim.rejoin(m.cid);
+  }
+}
+
 function hostOnLeave(peer) {
-  const id = Host.peerToId[peer]; delete Host.peerToId[peer];
-  const p = Host.players.find(x => x.id === id);
-  if (p) { p.online = false; hostBroadcastLobby(); }
+  const id = Host.peerToId[peer]; delete Host.peerToId[peer]; delete seen[peer];
+  const p = id && Host.players.find(x => x.id === id);
+  if (!p) return;
+  p.online = false;
+  if (Host.sim) Host.sim.setOnline(id, false);
+  hostBroadcastLobby();
 }
 
 function hostSetChar(id, ch, nm) {
@@ -199,29 +249,79 @@ function hostStopGame() {
 }
 
 // ---------------- GOŚĆ ----------------
-function startJoin(code) {
+let joinTimer = null, retryUntil = 0, lastRx = 0, guestTick = performance.now();
+const lastGame = () => { try { const r = JSON.parse(localStorage.getItem('wig-last')); return r && Date.now() - r.at < 3 * 3600e3 ? r.code : null; } catch (e) { return null; } };
+
+function startJoin(code, again) {
   code = (code || '').trim().toUpperCase();
   if (code.length !== 4) { $('menu-msg').textContent = 'Kod ma 4 znaki'; return; }
+  if (!again) retryUntil = 0;
   App.role = 'client'; App.code = code; App.phase = 'joining';
   $('menu-msg').textContent = 'Łączę z grą ' + code + '…';
-  const to = setTimeout(() => {
-    if (App.phase === 'joining') $('menu-msg').textContent = 'Nie udało się połączyć. Sprawdź kod i Wi-Fi.';
-  }, 15000);
+  clearTimeout(joinTimer);
+  joinTimer = setTimeout(() => { if (App.phase === 'joining') joinFailed('Nie udało się połączyć. Sprawdź kod i Wi-Fi.'); }, again ? 8000 : 15000);
   Net.join(code, {
-    onOpen: () => { clearTimeout(to); Net.send({ t: 'hello', cid }); },
+    onOpen: () => { lastRx = performance.now(); Net.send({ t: 'ping' }); Net.send({ t: 'hello', cid }); },
     onMsg: m => {
-      if (m.t === 'lobby') onLobby(m);
-      else if (m.t === 'full') lost('Gra jest pełna (8 graczy).');
+      lastRx = performance.now();
+      if (m.t === 'pong') return;
+      clearTimeout(joinTimer);
+      if (m.t === 'lobby') {
+        retryUntil = 0;
+        try { localStorage.setItem('wig-last', JSON.stringify({ code, at: Date.now() })); } catch (e) {}
+        onLobby(m);
+      }
+      else if (m.t === 'youare') { setCid(m.cid); App.myId = m.cid; }
+      else if (m.t === 'who') showWho(m);
+      else if (m.t === 'full') { retryUntil = 0; lost('Gra jest pełna (8 graczy).'); }
       else gameMsg(m);
     },
-    onClose: () => lost('Połączenie z gospodarzem zostało przerwane.'),
+    onClose: () => rejoin(),
     onError: e => {
       if (App.phase !== 'joining') return;
-      clearTimeout(to);
-      $('menu-msg').textContent = e.type === 'peer-unavailable' ? 'Nie ma gry o kodzie ' + code : 'Błąd: ' + e.type;
+      joinFailed(e.type === 'peer-unavailable' ? 'Nie ma gry o kodzie ' + code : 'Błąd: ' + e.type);
     }
   });
 }
+function joinFailed(msg) {
+  clearTimeout(joinTimer);
+  if (performance.now() < retryUntil) { joinTimer = setTimeout(() => startJoin(App.code, true), 2000); return; }
+  if (retryUntil) { retryUntil = 0; lost('Połączenie z gospodarzem zostało przerwane.'); return; }
+  $('menu-msg').textContent = msg;
+}
+// połączenie padło – przez minutę sami próbujemy wrócić
+function rejoin() {
+  if (App.role !== 'client' || retryUntil) { if (retryUntil) joinFailed(''); return; }
+  retryUntil = performance.now() + 60000;
+  if (App.view) stopView();
+  hideOverlays();
+  $('lost-msg').textContent = 'Wracam do gry ' + App.code + '…';
+  show('s-lost');
+  startJoin(App.code, true);
+}
+// "Kim byłeś?" – gdy telefon nie jest rozpoznany, a w grze brakuje kogoś, kto wypadł
+function showWho(m) {
+  $('who-list').innerHTML = m.list.map(p => `
+    <div class="pl" data-id="${p.id}" style="cursor:pointer"><div class="pl-img">${CHAR_BY_ID[p.char].svg()}</div>
+      <div class="pl-name">${!NICK_FIXED.includes(p.char) && cleanNick(p.nm) || CHAR_BY_ID[p.char].name}</div></div>`).join('');
+  $('b-who-new').classList.toggle('hidden', !!m.full);
+  show('s-who');
+}
+$('who-list').onclick = e => { const el = e.target.closest('.pl'); if (el) Net.send({ t: 'take', id: el.dataset.id, cid }); };
+$('b-who-new').onclick = () => Net.send({ t: 'take', id: null, cid });
+
+setInterval(() => {
+  const now = performance.now(), gap = now - guestTick; guestTick = now;
+  if (App.role !== 'client' || !Net.host || !Net.host.open) return;
+  Net.send({ t: 'ping' });
+  if (gap > PING_MS + 2500) lastRx = Math.max(lastRx, now - DEAD_MS + 4000);   // telefon spał – sprawdźmy, czy łącze żyje
+  else if (now - lastRx > DEAD_MS) rejoin();
+}, PING_MS);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return;
+  if (App.view) wakeLock();
+  if (App.role === 'client' && Net.host && Net.host.open) Net.send({ t: 'ping' });
+});
 
 function doAct(kind, target) {
   if (App.role === 'host') { if (Host.sim) Host.sim.act(cid, kind, target); }
@@ -613,7 +713,10 @@ $('lobby-players').onclick = e => {
   const p = Host.players.find(x => x.id === el.dataset.id);
   if (p && (p.bot || !p.online)) hostRemove(p.id);
 };
-$('b-rejoin').onclick = () => { location.href = location.pathname + '?g=' + (App.code || ''); };
+$('b-rejoin').onclick = () => { goFullscreen(); retryUntil = performance.now() + 30000; $('lost-msg').textContent = 'Wracam do gry ' + App.code + '…'; startJoin(App.code, true); };
+// skrót w menu: ostatnia gra z tego telefonu
+if (lastGame()) { $('b-last').textContent = '↩ Wróć do gry ' + lastGame(); $('b-last').classList.remove('hidden'); }
+$('b-last').onclick = () => { goFullscreen(); startJoin(lastGame()); };
 
 if (params.get('help')) Help.open();
 

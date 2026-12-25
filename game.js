@@ -198,15 +198,17 @@ const Game = (() => {
   //  LOGIKA GRY – liczona tylko na telefonie gospodarza
   // =====================================================================
   const ACT_R = 80;                       // zasięg przycisku akcji
-  const STEAL_CD = 40, START_CD = 20;     // odnowienie kradzieży
+  const STEAL_CD = 35, START_CD = 20;     // odnowienie kradzieży
   const TASKS_PER = 4;                    // ile zadań dostaje każdy gracz (z 6)
   const BOT_TASK_T = 8;                   // ile sekund bot "robi" minigrę (jak człowiek)
   const T_ALARM = 3, T_DISCUSS = 45, T_VOTE = 20, T_RESULT = 7;
   // sabotaże Grincha: czas trwania (s); światło można naprawić wcześniej przy bezpiecznikach,
   // renifery trzeba zatrzymać (2–4 osoby w bramie zagrody, zależnie od liczby graczy), inaczej wygrywa Grinch
-  const SAB_T = { light: 25, snow: 12, deer: 30 };
-  const SAB_CD = 35, SAB_START = 20, SAB_AFTER_MEET = 15;
-  const SNOW_SLOW = 0.45;
+  const SAB_T = { light: 25, snow: 15, deer: 30 };
+  const SAB_CD = 30, SAB_START = 20, SAB_AFTER_MEET = 15;
+  const SNOW_SLOW = 0.6;                  // śnieżyca zwalnia wszystkich TAK SAMO (Grincha też), żeby go nie zdradzała
+  const GHOST_IDLE = 60;                  // duszek-Elf, który tyle sekund nie robi zadań, przestaje blokować Magię Świąt
+  const OFF_GRACE = 20;                   // po tylu sekundach bez telefonu zadania gracza przestają blokować Magię Świąt
 
   function shuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -281,8 +283,12 @@ const Game = (() => {
     const TASK_IDS = MAP.tasks.map(t => t.id);
     const tasksPer = n <= 5 ? TASKS_PER - 1 : TASKS_PER;   // mała mapa: 3 zadania, duża: 4
     for (const p of all()) { p.tasks = shuffle(TASK_IDS).slice(0, tasksPer); p.done = []; }
-    const totalTasks = all().filter(p => p.role === 'elf').length * tasksPer;
-    let tasksDone = 0;
+    let tasksDone = 0;                    // tylko zadania Elfów (Grincha się nie liczą)
+    // ile zadań trzeba do 100%: wszystkie zadania Elfów, którzy grają. Od rozłączonych i od duszków, które
+    // przez GHOST_IDLE sekund nic nie zrobiły, liczy się tylko to, co już zrobili – nikt nie blokuje wygranej.
+    const away = p => p.off > OFF_GRACE;
+    const needTasks = () => all().filter(p => p.role === 'elf')
+      .reduce((s, p) => s + (p.idleDone !== undefined ? p.idleDone : away(p) ? p.done.length : tasksPer), 0);
     const myOpenTasks = p => MAP.tasks.filter(t => p.tasks.includes(t.id) && !p.done.includes(t.id));
 
     // Chilli i Miko chodzą jako ozdoba, jeśli nikt nimi nie gra
@@ -310,6 +316,7 @@ const Game = (() => {
     }
     const busyBot = q => q.brain && q.brain.task > 0;   // bot "w minigrze" nie patrzy na mapę
     function witnessed(p, x, y, w) {     // elfy, które widziały Grincha p w miejscu (x,y)
+      if (sab && sab.k === 'snow') return 0;   // w śnieżycy każdy wygląda jak bałwan – nie wiadomo, kto to
       let n = 0;
       for (const q of alive()) if (q.role === 'elf' && !busyBot(q) && sees(q, x, y)) {
         q.sus[p.id] = (q.sus[p.id] || 0) + w; n++;
@@ -319,7 +326,7 @@ const Game = (() => {
     }
     // ilu graczy musi stanąć w bramie zagrody: 4–5 graczy → 2, 6–7 → 3, 8 → 4 (ale nie więcej niż żywych Elfów)
     const DEER_BASE = n <= 5 ? 2 : n <= 7 ? 3 : 4;
-    const deerNeed = () => Math.max(2, Math.min(DEER_BASE, alive().filter(p => p.role === 'elf').length));
+    const deerNeed = () => Math.max(2, Math.min(DEER_BASE, alive().filter(p => p.role === 'elf' && !p.off).length));
     const zoneC = () => ({ x: MAP.zone.x + MAP.zone.w / 2, y: MAP.zone.y + MAP.zone.h / 2 });
 
     // ----- sabotaże -----
@@ -446,7 +453,7 @@ const Game = (() => {
       const m = meeting, p = ps[id];
       if (!m || m.phase !== 'discuss' || !p || p.ghost || m.ready[id]) return;
       m.ready[id] = true;
-      if (alive().every(q => m.ready[q.id])) { m.phase = 'vote'; m.left = T_VOTE; }
+      if (alive().every(q => q.off || m.ready[q.id])) { m.phase = 'vote'; m.left = T_VOTE; }
       io.toAll(meetMsg());
     }
     function castVote(id, target) {
@@ -454,7 +461,7 @@ const Game = (() => {
       if (!m || m.phase !== 'vote' || !p || p.ghost || id in m.votes) return;
       if (target !== 'skip' && !(ps[target] && !ps[target].ghost)) return;
       m.votes[id] = target;
-      if (alive().every(q => q.id in m.votes)) finishVote(); else io.toAll(meetMsg());
+      if (alive().every(q => q.off || q.id in m.votes)) finishVote(); else io.toAll(meetMsg());
     }
     function finishVote() {
       const m = meeting, cnt = {};
@@ -464,7 +471,7 @@ const Game = (() => {
         if (c > bc) { bc = c; best = k; tie = false; } else if (c === bc) tie = true;
       }
       const ej = !tie && best && best !== 'skip' ? best : null;
-      if (ej) ps[ej].ghost = true;
+      if (ej) { ps[ej].ghost = true; ps[ej].idle = 0; }
       if (!ej) stats.noEject++; else if (ps[ej].role === 'grinch') stats.ejectGrinch++; else stats.ejectElf++;
       if (ej) {
         const gr = ps[ej].role === 'grinch';
@@ -497,7 +504,7 @@ const Game = (() => {
       if (overMsg) return;
       const g = alive().filter(p => p.role === 'grinch').length, e = alive().filter(p => p.role === 'elf').length;
       if (g === 0) end('elves', 'Wszyscy Grinche zostali złapani!', 'zlapani');
-      else if (totalTasks && tasksDone >= totalTasks) end('elves', 'Magia Świąt naładowana do 100%!', 'magia');
+      else if (tasksDone > 0 && tasksDone >= needTasks()) end('elves', 'Magia Świąt naładowana do 100%!', 'magia');
       else if (stolen >= target) end('grinch', `Ukradziono ${stolen} ${plural(stolen)}!`, 'prezenty');
       else if (g >= e) end('grinch', 'Grinchów jest tyle samo co Elfów – nie da się ich już przegłosować!', 'przewaga');
     }
@@ -528,7 +535,7 @@ const Game = (() => {
         if (phase !== 'play') return;
         const st = MAP.tasks.find(t => t.id === target);
         if (!st || !p.tasks.includes(target) || p.done.includes(target) || dist(p, st) > ACT_R + 60) return;
-        p.done.push(target);
+        p.done.push(target); p.idle = 0;
         io.toOne(id, { t: 'tasks', list: p.tasks, done: p.done });
         stats.tasks++;
         if (p.role === 'elf') { tasksDone++; checkWin(); }
@@ -626,7 +633,7 @@ const Game = (() => {
         if (p.cd <= 0) {
           // sprytny Grinch kradnie głównie wtedy, gdy nikt nie patrzy
           const pr = presents.find(q => q.st === 'o' && dist(p, q) < ACT_R);
-          const watched = alive().some(q => q.role === 'elf' && !busyBot(q) && sees(q, p.x, p.y));
+          const watched = !(sab && sab.k === 'snow') && alive().some(q => q.role === 'elf' && !busyBot(q) && sees(q, p.x, p.y));
           if (pr && Math.random() < dt * (watched ? 0.12 : 0.8)) { b.hunt = null; act(p.id, 'steal', pr.i); return; }
           // ktoś patrzy za długo – poszukaj innego prezentu
           if (pr && watched && Math.random() < dt * 0.15) b.hunt = null;
@@ -653,9 +660,16 @@ const Game = (() => {
         if (phase === 'over') return;
         if (phase === 'meet') { meetingTick(dt); return; }
         for (const p of all()) {
+          if (p.off) {                         // rozłączony: po chwili jego zadania przestają się liczyć
+            const was = away(p); p.off += dt;
+            if (!was && away(p)) { checkWin(); if (phase !== 'play') return; }
+          }
+          if (p.ghost && p.role === 'elf' && p.idleDone === undefined && p.done.length < tasksPer && (p.idle += dt) > GHOST_IDLE) {
+            p.idleDone = p.done.length; checkWin(); if (phase !== 'play') return;
+          }
           if (p.cd > 0) p.cd -= dt;
           if (p.brain) {
-            const slow = sab && sab.k === 'snow' && p.role !== 'grinch' && !p.ghost ? SNOW_SLOW : 1;
+            const slow = sab && sab.k === 'snow' && !p.ghost ? SNOW_SLOW : 1;
             const open = presents.filter(q => q.st === 'o');
             const tg = p.role === 'grinch' && !p.ghost
               ? open.concat(open, myOpenTasks(p), MAP.chimneys)                 // Grinch krąży głównie przy prezentach
@@ -671,9 +685,17 @@ const Game = (() => {
       },
       act,
       forceSab(k) { if (SAB_T[k]) { sabCd = 0; startSab(k); } },   // do testów
-      stats: () => ({ ...stats, tasksDone, totalTasks, stolen, target }),
+      stats: () => ({ ...stats, tasksDone, totalTasks: needTasks(), stolen, target }),
       debug: () => ({ ps, presents, pts, sab: () => sab, phase: () => phase }),   // do testów
       sendRoles() { for (const p of all()) sendPrivate(p.id); },
+      // telefon gracza zniknął / wrócił
+      setOnline(id, on) {
+        const p = ps[id]; if (!p) return;
+        p.off = on ? 0 : (p.off || 0.001); p.moving = false;
+        const m = meeting; if (on || !m) return;
+        if (m.phase === 'discuss' && alive().some(q => !q.off && !q.bot) && alive().every(q => q.off || m.ready[q.id])) { m.phase = 'vote'; m.left = T_VOTE; io.toAll(meetMsg()); }
+        else if (m.phase === 'vote' && Object.keys(m.votes).length && alive().every(q => q.off || q.id in m.votes)) finishVote();
+      },
       rejoin(id) {
         if (!ps[id]) return;
         sendPrivate(id);
@@ -688,7 +710,7 @@ const Game = (() => {
           p: all().map(p => [p.id, Math.round(p.x), Math.round(p.y), p.moving ? 1 : 0, p.ghost ? 1 : 0]),
           n: npcs.map(q => [q.id, Math.round(q.x), Math.round(q.y), q.moving ? 1 : 0]),
           pr: presents.map(q => q.st).join(''),
-          mg: totalTasks ? Math.round(100 * tasksDone / totalTasks) : 0,
+          mg: Math.min(100, Math.floor(100 * tasksDone / Math.max(1, needTasks()))),
           sb: sab ? [sab.k, Math.max(0, Math.ceil(sab.left)), sab.z || 0, sab.need || 0] : 0,
           sc: Math.max(0, Math.ceil(sabCd))
         };
@@ -866,7 +888,7 @@ const Game = (() => {
       if (frozen || busy) sabMenu = false;
       const snowing = sab && sab[0] === 'snow';
       if (snowing) for (const f of flakes) { f.y += dt * (0.12 + f.s * 0.12); f.x += dt * (0.18 + Math.sin(time * 2 + f.d) * 0.05); if (f.y > 1) f.y -= 1; if (f.x > 1) f.x -= 1; }
-      const slow = snowing && !isGrinch() && !me.ghost ? SNOW_SLOW : 1;
+      const slow = snowing && !me.ghost ? SNOW_SLOW : 1;
       let vx = joy.dx, vy = joy.dy;
       if (keys['arrowleft'] || keys['a']) vx -= 1;
       if (keys['arrowright'] || keys['d']) vx += 1;
@@ -930,6 +952,8 @@ const Game = (() => {
       }
       for (const o of Object.values(npcs)) if (canSee(o.x, o.y)) list.push({ ...o, name: '' });
       if (me.has) list.push({ ...me, name: charName(me.char), isMe: true, seed: 0 });
+      // śnieżyca: wszyscy wyglądają jak bałwany; imiona nad nimi widzi tylko Grinch
+      if (sab && sab[0] === 'snow') for (const o of list) if (!o.isMe && !o.ghost && o.name) { o.snowman = true; if (!isGrinch()) o.name = ''; }
       list.sort((a, b) => a.y - b.y);
       for (const o of list) drawChar(o);
 
@@ -1029,9 +1053,9 @@ const Game = (() => {
     }
 
     function drawChar(o) {
-      const c = CHAR_BY_ID[o.char], S = charSprite(o.char);
-      if (!S.img.complete || !S.img.naturalWidth) return;
-      const hh = (c.kind === 'pet' ? 70 : 92) * c.height;
+      const c = CHAR_BY_ID[o.char], S = o.snowman ? { aspect: 0.7 } : charSprite(o.char);
+      if (!o.snowman && (!S.img.complete || !S.img.naturalWidth)) return;
+      const hh = o.snowman ? 84 : (c.kind === 'pet' ? 70 : 92) * c.height;   // bałwany są równe – wzrost nie zdradza
       const sx = (o.x - camX) * zoom, sy = (o.y - camY) * zoom, h = hh * zoom, w = h * S.aspect;
       const ph = time * 12 + (o.seed || 0);
       ctx.save();
@@ -1044,7 +1068,7 @@ const Game = (() => {
       const float = o.ghost ? Math.sin(time * 3 + (o.seed || 0)) * 6 * zoom + 10 * zoom : 0;
       ctx.translate(sx, sy - float - (o.moving && !o.ghost ? Math.abs(Math.sin(ph)) * 5 * zoom : 0));
       ctx.rotate(o.moving && !o.ghost ? Math.sin(ph) * 0.07 : 0);
-      ctx.drawImage(S.img, -w / 2, -h, w, h);
+      if (o.snowman) snowman(h / 84); else ctx.drawImage(S.img, -w / 2, -h, w, h);
       if (o.isMe && role) hat(-h * (c.kind === 'pet' ? 0.82 : 0.97), h);
       ctx.restore();
       if (o.name) {
@@ -1052,6 +1076,16 @@ const Game = (() => {
         ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.75)'; ctx.strokeText(o.name, sx, sy - h - 6 - float);
         ctx.fillStyle = o.isMe ? '#ffd84d' : o.mate ? '#ff7070' : '#fff'; ctx.fillText(o.name, sx, sy - h - 6 - float);
       }
+    }
+    function snowman(s) {
+      const ball = (y, r) => { ctx.beginPath(); ctx.arc(0, y * s, r * s, 0, 7); ctx.fill(); ctx.stroke(); };
+      const dot = (x, y, r) => { ctx.beginPath(); ctx.arc(x * s, y * s, r * s, 0, 7); ctx.fill(); };
+      ctx.fillStyle = '#f6fbff'; ctx.strokeStyle = '#9db7d6'; ctx.lineWidth = 2 * s;
+      ball(-20, 20); ball(-44, 15); ball(-64, 12);
+      ctx.fillStyle = '#d9483b'; ctx.fillRect(-13 * s, -56 * s, 26 * s, 6 * s); ctx.fillRect(4 * s, -54 * s, 6 * s, 16 * s);
+      ctx.fillStyle = '#26303d'; dot(-4, -67, 1.8); dot(4, -67, 1.8); dot(0, -44, 2); dot(0, -36, 2);
+      ctx.fillRect(-13 * s, -76 * s, 26 * s, 3 * s); ctx.fillRect(-8 * s, -88 * s, 16 * s, 13 * s);
+      ctx.fillStyle = '#f28c28'; ctx.beginPath(); ctx.moveTo(0, -65 * s); ctx.lineTo(11 * s, -62 * s); ctx.lineTo(0, -60 * s); ctx.closePath(); ctx.fill();
     }
     // czapka z rolą – widoczna tylko na moim ekranie
     function hat(y, h) {
@@ -1097,7 +1131,7 @@ const Game = (() => {
       if (sab && role) {
         const [k, left, z, need] = sab, nd = need || 2;
         const txt = k === 'light' ? (isGrinch() ? `💡 Ciemno – ale Ty widzisz wszystko 😈 ${left} s` : `💡 Ciemno! Napraw ⚡ bezpieczniki w Holu! ${left} s`)
-          : k === 'snow' ? `❄️ Śnieżyca – wszyscy idą wolniej! (${left} s)`
+          : k === 'snow' ? (isGrinch() ? `❄️ Śnieżyca – nikt Cię nie pozna! 😈 ${left} s` : `❄️ Śnieżyca – same bałwany! Kto to? ${left} s`)
           : `🦌 RENIFERY UCIEKAJĄ! ${nd} ${nd >= 5 ? 'osób' : 'osoby'} do bramy w Stajni! ${left} s · ${z}/${nd}`;
         ctx.font = 'bold 14px system-ui, sans-serif'; ctx.textAlign = 'center';
         const tw = Math.min(cw - 330, ctx.measureText(txt).width + 26), y = ch - 38;

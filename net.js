@@ -27,22 +27,28 @@ const Net = {
     });
     this.peer.on('error', e => h.onError(e, ready));
     // utrata serwera pośredniczącego nie zrywa gry – próbujemy wrócić, żeby inni mogli dołączać
-    this.peer.on('disconnected', () => { try { this.peer.reconnect(); } catch (e) {} });
+    const p = this.peer;
+    p.on('disconnected', () => { setTimeout(() => { try { if (p === this.peer && !p.destroyed && p.disconnected) p.reconnect(); } catch (e) {} }, 1500); });
   },
 
+  // każde nowe łączenie unieważnia poprzednie (stare zdarzenia "close" nie mogą już nic popsuć)
   join(code, h) {
-    if (this.peer) this.peer.destroy();
-    this.peer = new Peer();
-    this.peer.on('open', () => {
-      const c = this.peer.connect(PEER_PREFIX + code, { reliable: true });
+    const old = this.peer; this.host = null;
+    const peer = this.peer = new Peer(), cur = () => this.peer === peer;
+    if (old) old.destroy();
+    peer.on('open', () => {
+      if (!cur() || this.host) return;
+      const c = peer.connect(PEER_PREFIX + code, { reliable: true });
       this.host = c;
-      c.on('open', () => h.onOpen());
-      c.on('data', m => h.onMsg(m));
-      c.on('close', () => h.onClose());
+      c.on('open', () => cur() && h.onOpen());
+      c.on('data', m => cur() && h.onMsg(m));
+      c.on('close', () => cur() && h.onClose());
       c.on('error', () => {});
     });
-    this.peer.on('error', e => h.onError(e));
+    peer.on('error', e => cur() && h.onError(e));
   },
+  // gospodarz odcina stare / martwe połączenie
+  drop(pid) { const c = this.conns[pid]; delete this.conns[pid]; if (c) try { c.close(); } catch (e) {} },
 
   send(m) { if (this.host && this.host.open) this.host.send(m); },
   sendTo(pid, m) { const c = this.conns[pid]; if (c && c.open) c.send(m); },
