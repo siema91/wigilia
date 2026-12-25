@@ -406,12 +406,12 @@ function renderLobby() {
   $('b-rank-reset').classList.toggle('hidden', !isHost || !(App.rank && App.rank.games));
 }
 
-function renderQR() {
+function renderQR(el = $('qr')) {
   const url = location.origin + location.pathname + '?g=' + App.code;
   try {
     const q = qrcode(0, 'M'); q.addData(url); q.make();
-    $('qr').innerHTML = q.createSvgTag(5, 2);
-  } catch (e) { $('qr').classList.add('hidden'); }
+    el.innerHTML = q.createSvgTag(5, 2);
+  } catch (e) { el.classList.add('hidden'); }
 }
 
 // ---------------- Karta roli ----------------
@@ -452,6 +452,7 @@ function onMeet(m) {
     App.ejectedMe = !!(r && r.ejected === App.myId);
   }
   Minigames.close();
+  $('codebox').classList.add('hidden');
   App.meet = m;
   if (App.view) App.view.setFrozen(true);
   $('rolecard').classList.add('hidden');
@@ -517,7 +518,8 @@ function renderMeet() {
     ${m.ph === 'discuss' && iAmAlive ? ((m.ready || []).includes(App.myId)
       ? '<div class="small">✅ Jesteś gotowy/a – czekamy na resztę</div>'
       : '<button id="b-ready">✋ Gotowi do głosowania</button>') : ''}
-    ${r ? `<div class="meet-skip">Pominięte: ${miniList(voters('skip')) || '—'}</div><div class="meet-result">${resultTxt}</div>` : ''}`;
+    ${r ? `<div class="meet-skip">Pominięte: ${miniList(voters('skip')) || '—'}</div><div class="meet-result">${resultTxt}</div>` : ''}
+    <div class="small">🔑 Kod gry: <b>${App.code}</b></div>`;
   updateMeetTimer();
   const sk = $('b-skip'); if (sk) sk.onclick = () => vote('skip');
   const rb = $('b-ready'); if (rb) rb.onclick = e => {
@@ -596,7 +598,7 @@ function renderRank(el, r, last) {
 
 function hideOverlays() {
   clearInterval(meetTimer);
-  ['meet', 'over', 'rolecard'].forEach(id => $(id).classList.add('hidden'));
+  ['meet', 'over', 'rolecard', 'codebox'].forEach(id => $(id).classList.add('hidden'));
 }
 
 // ---------------- Gra ----------------
@@ -606,6 +608,7 @@ function startView(m) {
   show(null);
   document.body.classList.add('ingame');
   $('b-end').classList.toggle('hidden', App.role !== 'host');
+  $('b-code').textContent = '🔑 ' + App.code;
   App.view = Game.createView($('cv'), App.myId, m, { onAction: doAct, onTask: openTask });
   if (App.gameRole) App.view.setRole(App.gameRole);
   App.tasks = null;
@@ -689,6 +692,9 @@ function goMenu() {
 document.querySelectorAll('.b-menu').forEach(b => b.onclick = goMenu);
 $('b-bot').onclick = hostAddBot;
 $('b-start').onclick = () => { goFullscreen(); hostStartGame(); };
+// kod w trakcie gry – żeby ktoś, kto się rozłączył, mógł wrócić
+$('b-code').onclick = () => { $('codebox-code').textContent = App.code; renderQR($('codebox-qr')); $('codebox').classList.remove('hidden'); };
+$('codebox').onclick = () => $('codebox').classList.add('hidden');
 $('b-end').onclick = () => { if (confirm('Zakończyć grę dla wszystkich?')) hostStopGame(); };
 $('b-again').onclick = () => hostStartGame();
 $('b-tolobby').onclick = () => hostStopGame();
