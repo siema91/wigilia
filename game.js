@@ -206,8 +206,7 @@ const Game = (() => {
   // renifery trzeba zatrzymać (2–4 osoby w bramie zagrody, zależnie od liczby graczy), inaczej wygrywa Grinch
   const SAB_T = { light: 25, snow: 15, deer: 30 };
   const SAB_CD = 30, SAB_START = 20, SAB_AFTER_MEET = 15;
-  const SNOW_SLOW = 0.6;                  // śnieżyca zwalnia wszystkich TAK SAMO (Grincha też), żeby go nie zdradzała
-  const GHOST_IDLE = 90;                  // duszek-Elf, który tyle sekund nie robi zadań, przestaje blokować Magię Świąt
+  const SNOW_SLOW = 0.6, SNOW_GRINCH = 0.85;   // śnieżyca: Elfy mocno zwalniają, Grinch tylko trochę (wszyscy wyglądają jak bałwany)
   const OFF_GRACE = 20;                   // po tylu sekundach bez telefonu zadania gracza przestają blokować Magię Świąt
 
   function shuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
@@ -284,11 +283,11 @@ const Game = (() => {
     const tasksPer = n <= 5 ? TASKS_PER - 1 : TASKS_PER;   // mała mapa: 3 zadania, duża: 4
     for (const p of all()) { p.tasks = shuffle(TASK_IDS).slice(0, tasksPer); p.done = []; }
     let tasksDone = 0;                    // tylko zadania Elfów (Grincha się nie liczą)
-    // ile zadań trzeba do 100%: wszystkie zadania Elfów, którzy grają. Od rozłączonych i od duszków, które
-    // przez GHOST_IDLE sekund nic nie zrobiły, liczy się tylko to, co już zrobili – nikt nie blokuje wygranej.
+    // ile zadań trzeba do 100%: wszystkie zadania Elfów, także duszków-Elfów.
+    // Zadania Grincha się nie liczą. Od rozłączonych liczy się tylko to, co już zrobili.
     const away = p => p.off > OFF_GRACE;
     const needTasks = () => all().filter(p => p.role === 'elf')
-      .reduce((s, p) => s + (p.idleDone !== undefined ? p.idleDone : away(p) ? p.done.length : tasksPer), 0);
+      .reduce((s, p) => s + (away(p) ? p.done.length : tasksPer), 0);
     const myOpenTasks = p => MAP.tasks.filter(t => p.tasks.includes(t.id) && !p.done.includes(t.id));
 
     // Chilli i Miko chodzą jako ozdoba, jeśli nikt nimi nie gra
@@ -471,7 +470,7 @@ const Game = (() => {
         if (c > bc) { bc = c; best = k; tie = false; } else if (c === bc) tie = true;
       }
       const ej = !tie && best && best !== 'skip' ? best : null;
-      if (ej) { ps[ej].ghost = true; ps[ej].idle = 0; }
+      if (ej) ps[ej].ghost = true;
       if (!ej) stats.noEject++; else if (ps[ej].role === 'grinch') stats.ejectGrinch++; else stats.ejectElf++;
       if (ej) {
         const gr = ps[ej].role === 'grinch';
@@ -535,7 +534,7 @@ const Game = (() => {
         if (phase !== 'play') return;
         const st = MAP.tasks.find(t => t.id === target);
         if (!st || !p.tasks.includes(target) || p.done.includes(target) || dist(p, st) > ACT_R + 60) return;
-        p.done.push(target); p.idle = 0;
+        p.done.push(target);
         io.toOne(id, { t: 'tasks', list: p.tasks, done: p.done });
         stats.tasks++;
         if (p.role === 'elf') { tasksDone++; checkWin(); }
@@ -664,12 +663,9 @@ const Game = (() => {
             const was = away(p); p.off += dt;
             if (!was && away(p)) { checkWin(); if (phase !== 'play') return; }
           }
-          if (p.ghost && p.role === 'elf' && p.idleDone === undefined && p.done.length < tasksPer && (p.idle += dt) > GHOST_IDLE) {
-            p.idleDone = p.done.length; checkWin(); if (phase !== 'play') return;
-          }
           if (p.cd > 0) p.cd -= dt;
           if (p.brain) {
-            const slow = sab && sab.k === 'snow' && !p.ghost ? SNOW_SLOW : 1;
+            const slow = sab && sab.k === 'snow' && !p.ghost ? (p.role === 'grinch' ? SNOW_GRINCH : SNOW_SLOW) : 1;
             const open = presents.filter(q => q.st === 'o');
             const tg = p.role === 'grinch' && !p.ghost
               ? open.concat(open, myOpenTasks(p), MAP.chimneys)                 // Grinch krąży głównie przy prezentach
@@ -888,7 +884,7 @@ const Game = (() => {
       if (frozen || busy) sabMenu = false;
       const snowing = sab && sab[0] === 'snow';
       if (snowing) for (const f of flakes) { f.y += dt * (0.12 + f.s * 0.12); f.x += dt * (0.18 + Math.sin(time * 2 + f.d) * 0.05); if (f.y > 1) f.y -= 1; if (f.x > 1) f.x -= 1; }
-      const slow = snowing && !me.ghost ? SNOW_SLOW : 1;
+      const slow = snowing && !me.ghost ? (isGrinch() ? SNOW_GRINCH : SNOW_SLOW) : 1;
       let vx = joy.dx, vy = joy.dy;
       if (keys['arrowleft'] || keys['a']) vx -= 1;
       if (keys['arrowright'] || keys['d']) vx += 1;
