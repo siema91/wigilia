@@ -281,7 +281,7 @@ const Game = (() => {
     const ps = {};
     players.forEach(p => ps[p.id] = {
       id: p.id, char: p.char, x: p.x, y: p.y, moving: false, bot: !!p.bot,
-      brain: p.bot ? newBrain() : null, role: 'elf', ghost: false, bell: false, cd: START_CD, sabCd: SAB_START
+      brain: p.bot ? newBrain() : null, role: 'elf', ghost: false, bell: false, cd: START_CD, sabCd: SAB_START, sabUsed: [], sabLast: null
     });
     const all = () => Object.values(ps);
     const alive = () => all().filter(p => !p.ghost);
@@ -326,7 +326,13 @@ const Game = (() => {
     let stolen = 0, phase = 'play', meeting = null, overMsg = null;
     let sab = null, zoneHold = 0;
     const iced = p => sab && sab.k === 'freeze' && p.role !== 'grinch' && !p.ghost;   // zamarznięty Elf
-    const sendSabCd = () => { for (const p of all()) if (p.role === 'grinch') io.toOne(p.id, { t: 'scd', v: Math.max(0, p.sabCd) }); };
+    const sendSabCd = () => { for (const p of all()) if (p.role === 'grinch') io.toOne(p.id, { t: 'scd', v: Math.max(0, p.sabCd), open: sabOpen(p) }); };
+    // każdy Grinch musi zużyć wszystkie swoje sabotaże, zanim odblokują się od nowa; nigdy dwa razy to samo pod rząd
+    function sabOpen(p) {
+      const pool = p.ghost ? GHOST_SAB : Object.keys(SAB_T);
+      if (pool.every(k => p.sabUsed.includes(k))) p.sabUsed = [];
+      return pool.filter(k => !p.sabUsed.includes(k) && k !== p.sabLast);
+    }
     // statystyki (do testów balansu)
     const stats = { steals: 0, witnessed: 0, meetings: { report: 0, bell: 0 }, ejectGrinch: 0, ejectElf: 0, noEject: 0,
       sab: { light: 0, snow: 0, freeze: 0, deer: 0 }, fixed: { light: 0, deer: 0 }, chimneys: 0, tasks: 0 };
@@ -400,7 +406,7 @@ const Game = (() => {
       io.toOne(id, roleMsg(id));
       io.toOne(id, { t: 'tasks', list: p.tasks, done: p.done });
       if (p.role === 'grinch') io.toOne(id, { t: 'cd', v: Math.max(0, Math.ceil(p.cd)) });
-      if (p.role === 'grinch') io.toOne(id, { t: 'scd', v: Math.max(0, p.sabCd) });
+      if (p.role === 'grinch') io.toOne(id, { t: 'scd', v: Math.max(0, p.sabCd), open: sabOpen(p) });
       if (p.bell) io.toOne(id, { t: 'bellused' });
     }
 
@@ -576,7 +582,8 @@ const Game = (() => {
       }
       if (kind === 'sab') {           // duch-Grinch może tylko drobne sabotaże
         if (phase !== 'play' || p.role !== 'grinch' || sab || p.sabCd > 0 || !SAB_T[target]) return;
-        if (p.ghost && !GHOST_SAB.includes(target)) return;
+        if (!sabOpen(p).includes(target)) return;      // zużyty albo niedostępny dla ducha
+        p.sabUsed.push(target); p.sabLast = target;
         startSab(target, id);
         return;
       }
@@ -639,7 +646,7 @@ const Game = (() => {
       const b = p.brain;
       if (p.role === 'grinch') {
         if (!sab && p.sabCd <= 0 && Math.random() < dt * 0.03) {
-          const opts = p.ghost ? GHOST_SAB : ['light', 'snow', 'freeze', 'light', 'snow', 'freeze', 'deer'];
+          const opts = sabOpen(p);
           act(p.id, 'sab', opts[Math.floor(Math.random() * opts.length)]);
         }
       } else if (!p.ghost && sab && b.react > 0) {
@@ -764,7 +771,7 @@ const Game = (() => {
     const presents = start.presents.map(p => ({ ...p, st: 'o' }));
     let role = null, mates = [], target = start.target, cd = 0, bellUsed = false, frozen = false, busy = false;
     let myTasks = [], myDone = [], magic = 0;
-    let sab = null, sabCd = 0, sabMenu = false, chimCd = 0, lastTick = 0, lastAct = null;
+    let sab = null, sabCd = 0, sabFree = null, sabMenu = false, chimCd = 0, lastTick = 0, lastAct = null;
     const HINTS = { task: 'hint_zadanie', report: 'hint_zglos', bell: 'hint_dzwonek', fix: 'hint_napraw' };
     const puffs = [];
     const flakes = Array.from({ length: 90 }, () => ({ x: Math.random(), y: Math.random(), s: 0.5 + Math.random(), d: Math.random() * 6 }));
@@ -838,6 +845,7 @@ const Game = (() => {
       return list.map((o, i) => ({ ...o, x: s.x - 78 * (i + 1), y: s.y, r: 30 }));
     };
     const sabReady = () => !sab && sabCd <= 0;
+    const sabFreeK = k => !sabFree || sabFree.includes(k);   // jeszcze nieużyty w tej kolejce
     function doAction() {
       const a = currentAction();
       if (!a || a.off) return;
@@ -862,6 +870,7 @@ const Game = (() => {
         const hit = o => Math.hypot(e.clientX - o.x, e.clientY - o.y) < o.r * 1.25;
         if (sabMenu) {
           const it = sabItems().find(hit);
+          if (it && !sabFreeK(it.k)) { if (navigator.vibrate) navigator.vibrate(15); return; }   // zużyty: menu zostaje otwarte
           sabMenu = false;
           if (it) { if (sabReady()) { hooks.onAction('sab', it.k); if (navigator.vibrate) navigator.vibrate(40); } return; }
         }
@@ -886,7 +895,7 @@ const Game = (() => {
       const k = e.key.toLowerCase(); keys[k] = true;
       if ((k === 'e' || k === ' ') && !e.repeat) doAction();
       // na komputerze: Grinch – sabotaże klawiszami 1/2/3/4
-      if (isGrinch() && ['1', '2', '3', '4'].includes(k) && sabReady() && (!me.ghost || GHOST_SAB.includes(SAB_OPTS[+k - 1].k))) hooks.onAction('sab', SAB_OPTS[+k - 1].k);
+      if (isGrinch() && ['1', '2', '3', '4'].includes(k) && sabReady() && (!me.ghost || GHOST_SAB.includes(SAB_OPTS[+k - 1].k)) && sabFreeK(SAB_OPTS[+k - 1].k)) hooks.onAction('sab', SAB_OPTS[+k - 1].k);
     };
     const ku = e => { keys[e.key.toLowerCase()] = false; };
     canvas.addEventListener('pointerdown', onDown);
@@ -1206,10 +1215,13 @@ const Game = (() => {
         ctx.fillText('SABOTAŻ', s.x, s.y + (ready ? 4 : -2));
         if (!ready) ctx.fillText(sab ? 'trwa' : Math.ceil(sabCd) + ' s', s.x, s.y + 12);
         if (sabMenu) for (const it of sabItems()) {
-          ctx.beginPath(); ctx.arc(it.x, it.y, it.r, 0, 7); ctx.fillStyle = 'rgba(60,20,80,.92)'; ctx.fill();
-          ctx.strokeStyle = '#c58af0'; ctx.lineWidth = 2; ctx.stroke();
+          const free = sabFreeK(it.k);
+          ctx.save(); if (!free) ctx.globalAlpha = 0.5;
+          ctx.beginPath(); ctx.arc(it.x, it.y, it.r, 0, 7); ctx.fillStyle = free ? 'rgba(60,20,80,.92)' : 'rgba(70,70,78,.95)'; ctx.fill();
+          ctx.strokeStyle = free ? '#c58af0' : '#999'; ctx.lineWidth = 2; ctx.stroke();
           ctx.font = '22px system-ui'; ctx.fillStyle = '#fff'; ctx.fillText(it.ico, it.x, it.y + 4);
-          ctx.font = 'bold 10px system-ui'; ctx.fillText(it.name, it.x, it.y + 20);
+          ctx.font = 'bold 10px system-ui'; ctx.fillText(free ? it.name : '✓ użyty', it.x, it.y + 20);
+          ctx.restore();
         }
       }
       // joystick
@@ -1249,7 +1261,7 @@ const Game = (() => {
       apply, frame,
       setRole(m) { role = m.role; mates = m.mates || []; target = m.target; },
       setCd(v) { cd = v; },
-      setSabCd(v) { sabCd = v; },
+      setSabCd(v, open) { sabCd = v; if (open) sabFree = open; },
       setTasks(m) {
         if (m.list.length && m.done.length === m.list.length && myDone.length < m.done.length) setTimeout(() => Voice.say('zadania_koniec', 2), 1500);
         myTasks = m.list; myDone = m.done;

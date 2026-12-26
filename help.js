@@ -41,7 +41,7 @@ const HELP = [
   },
   {
     icon: '⚡', title: 'Sabotaże',
-    text: 'Grinch ma fioletowy przycisk <b>SABOTAŻ</b> (jeden Grinch: co 25 sekund, dwóch: co 30, każdy ma własny licznik; naraz działa tylko jeden sabotaż):<br>' +
+    text: 'Grinch ma fioletowy przycisk <b>SABOTAŻ</b> (jeden Grinch: co 25 sekund, dwóch: co 30, każdy ma własny licznik; naraz działa tylko jeden sabotaż). Każdego można użyć <b>raz</b>, w dowolnej kolejności; gdy Grinch zużyje <b>wszystkie cztery</b>, odblokują się od nowa:<br>' +
       '💡 <b>Zgaszone światło</b> – Elfy widzą tylko kawałek wokół siebie. Naprawa: podejdź do <b>⚡ bezpieczników w Holu</b> i wciśnij <b>NAPRAW</b> (samo wraca po 25 s).<br>' +
       '❄️ <b>Śnieżyca</b> – przez 15 sekund wszyscy idą <b>wolniej</b> i wyglądają jak <b>bałwany bez imion</b>. Grinch idzie szybciej od innych i tylko on wie, kto jest kim!<br>' +
       '🧊 <b>Mróz</b> – na 12 sekund wszyscy zamieniają się w <b>kostki lodu</b>. Elfy nie mogą się ruszyć ani zadzwonić, ale wszystko widzą. Grinch też jest kostką, ale <b>może chodzić i kraść</b>! Widzisz kostkę, która się rusza? To Grinch!<br>' +

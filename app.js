@@ -367,7 +367,7 @@ function gameMsg(m) {
     case 'gs': if (v) v.apply(m); break;
     case 'role': App.gameRole = m; if (v) v.setRole(m); showRoleCard(m); break;
     case 'cd': if (v) v.setCd(m.v); break;
-    case 'scd': if (App.view) App.view.setSabCd(m.v); break;
+    case 'scd': if (App.view) App.view.setSabCd(m.v, m.open); break;
     case 'tasks': App.tasks = m; if (v) v.setTasks(m); break;
     case 'bellused': if (v) v.setBellUsed(); break;
     case 'fx': if (v) v.fx(m); break;
