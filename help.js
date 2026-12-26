@@ -26,7 +26,7 @@ const HELP = [
   },
   {
     icon: '✨', title: 'Zadania i Magia Świąt',
-    text: 'Każdy dostaje <b>3 zadania</b> (przy 6–8 graczach: <b>4</b>) – lista jest w lewym górnym rogu, a nad miejscem zadania świeci <b>żółty wykrzyknik</b>. Podejdź i wciśnij <b>ZADANIE</b>: pakowanie prezentu, naprawa kolejki, lukrowanie pierników, wyjmowanie blachy z pieca, karmienie renifera, ładowanie sań, zapalanie lampek, odmrażanie okna i toczenie bombki (przechylaj telefon albo przesuwaj palcem; iPhone raz zapyta o zgodę). Każde zadanie Elfa napełnia <b>Pasek Magii Świąt</b> na górze ekranu. Grinch też ma zadania, ale <b>tylko udaje</b> – jego się nie liczą!',
+    text: 'Każdy dostaje <b>4 zadania</b> (przy 6–8 graczach: <b>5</b>) – lista jest w lewym górnym rogu, a nad miejscem zadania świeci <b>żółty wykrzyknik</b>. Podejdź i wciśnij <b>ZADANIE</b>: pakowanie prezentu, naprawa kolejki, lukrowanie pierników, wyjmowanie blachy z pieca, karmienie renifera, ładowanie sań, zapalanie lampek, odmrażanie okna i toczenie bombki (przechylaj telefon albo przesuwaj palcem; iPhone raz zapyta o zgodę). Każde zadanie Elfa napełnia <b>Pasek Magii Świąt</b> na górze ekranu. Grinch też ma zadania, ale <b>tylko udaje</b> – jego się nie liczą!',
     say: 'Każdy z was dostanie kilka zadań. Nad miejscem zadania świeci żółty wykrzyknik. Podejdźcie tam i naciśnijcie przycisk Zadanie. Będziecie pakować prezenty, naprawiać kolejkę, lukrować pierniczki, wyjmować blachę z pieca, karmić renifera, ładować sanie, zapalać lampki, odmrażać okno i toczyć bombkę. Każde zrobione zadanie napełnia Pasek Magii Świąt. Grinch też ma zadania, ale on tylko udaje!'
   },
   {

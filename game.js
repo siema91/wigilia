@@ -219,7 +219,7 @@ const Game = (() => {
   const ACT_R = 80;                       // zasięg przycisku akcji
   // odnowienie kradzieży i sabotażu: [jeden Grinch, dwóch Grinchów]; każdy Grinch ma własne liczniki
   const STEAL_CD = [30, 35], START_CD = 20;
-  const TASKS_PER = 4;                    // ile zadań dostaje każdy gracz (z 9)
+  const TASKS_PER = 5;                    // ile zadań dostaje każdy gracz (z 9)
   const BOT_TASK_T = 8;                   // ile sekund bot "robi" minigrę (jak człowiek)
   const T_ALARM = 3, T_DISCUSS = 45, T_VOTE = 20, T_RESULT = 7;
   // sabotaże Grincha: czas trwania (s); światło można naprawić wcześniej przy bezpiecznikach,
@@ -305,9 +305,9 @@ const Game = (() => {
     const presents = owners.map((ch, i) => ({ i, x: spots[i].x, y: spots[i].y, owner: ch, st: 'o' }));
     const target = Math.min(presents.length, n <= 3 ? 2 : n <= 5 ? 3 : n <= 6 ? 4 : 6);
 
-    // zadania: każdy dostaje 4 losowe z 9 (Grinch też – ale jego się nie liczą)
+    // zadania: każdy dostaje 4–5 losowych z 9 (Grinch też – ale jego się nie liczą)
     const TASK_IDS = MAP.tasks.map(t => t.id);
-    const tasksPer = n <= 5 ? TASKS_PER - 1 : TASKS_PER;   // mała mapa: 3 zadania, duża: 4
+    const tasksPer = n <= 5 ? TASKS_PER - 1 : TASKS_PER;   // 4–5 graczy: 4 zadania, 6–8 graczy: 5
     for (const p of all()) { p.tasks = shuffle(TASK_IDS).slice(0, tasksPer); p.done = []; }
     let tasksDone = 0;                    // tylko zadania Elfów (Grincha się nie liczą)
     // ile zadań trzeba do 100%: wszystkie zadania Elfów, także duszków-Elfów.
