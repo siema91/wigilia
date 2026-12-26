@@ -7,7 +7,7 @@ const Game = (() => {
   const VIS_R = 175;      // promień widzenia wokół postaci
 
   // ---------------- Rysowanie mapy (raz, do bufora) ----------------
-  let mapCanvas = null, mapCanvasS = 0;
+  let mapCanvas = null, mapCanvasS = '';
 
   function seeded(seed) { return () => (seed = (seed * 16807) % 2147483647) / 2147483647; }
 
@@ -39,7 +39,7 @@ const Game = (() => {
     // obiekty na podłodze i meble
     for (const o of B.objects) drawObject(g, o);
     for (const o of B.obstacles) drawObstacle(g, o);
-    mapCanvas = c; mapCanvasS = MAP.s;
+    mapCanvas = c; mapCanvasS = MAP.size;
   }
 
   function garland(g, x1, x2, y) {
@@ -98,6 +98,17 @@ const Game = (() => {
       g.moveTo(o.x + 4, o.y - 20); g.lineTo(o.x - 8, o.y + 2); g.lineTo(o.x, o.y + 2); g.lineTo(o.x - 4, o.y + 20); g.lineTo(o.x + 8, o.y - 4); g.lineTo(o.x, o.y - 4); g.closePath(); g.fill();
       g.fillStyle = 'rgba(255,255,255,.45)'; g.font = 'bold 14px system-ui'; g.textAlign = 'left';
       g.fillText('Bezpieczniki', o.x + 26, o.y + 6);
+    } else if (o.kind === 'lights') {       // choineczka z lampkami
+      g.fillStyle = '#6b4226'; g.fillRect(o.x - 5, o.y - 6, 10, 16);
+      g.fillStyle = '#1f7a3a'; for (const [y, w] of [[0, 34], [-22, 26], [-42, 18]]) { g.beginPath(); g.moveTo(o.x - w, o.y + y); g.lineTo(o.x + w, o.y + y); g.lineTo(o.x, o.y + y - 34); g.closePath(); g.fill(); }
+      ['#ff4d4d', '#ffd84d', '#4dd2ff', '#ff7ad9', '#ffd84d'].forEach((c, i) => { g.fillStyle = c; g.beginPath(); g.arc(o.x + [-18, 14, -6, 10, -2][i], o.y + [-6, -10, -28, -44, -62][i], 5, 0, 7); g.fill(); });
+    } else if (o.kind === 'window') {       // zamarznięte okno
+      g.fillStyle = '#7a4a2a'; rr(g, o.x - 34, o.y - 40, 68, 74, 5); g.fill();
+      g.fillStyle = '#bfe3f7'; for (const [x, y] of [[-28, -34], [3, -34], [-28, 0], [3, 0]]) g.fillRect(o.x + x, o.y + y, 25, 28);
+      g.fillStyle = 'rgba(255,255,255,.8)'; for (const [x, y, r] of [[-20, 22, 9], [18, 22, 11], [-22, -26, 7], [20, -28, 6]]) { g.beginPath(); g.arc(o.x + x, o.y + y, r, 0, 7); g.fill(); }
+    } else if (o.kind === 'baubles') {      // pudło bombek
+      g.fillStyle = '#9b6b3f'; rr(g, o.x - 38, o.y - 16, 76, 34, 5); g.fill();
+      ['#e63946', '#3a86ff', '#ffd84d', '#2a9d4a'].forEach((c, i) => { g.fillStyle = c; g.beginPath(); g.arc(o.x - 26 + i * 17, o.y - 18 - (i % 2) * 6, 11, 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,.6)'; g.beginPath(); g.arc(o.x - 29 + i * 17, o.y - 22 - (i % 2) * 6, 3, 0, 7); g.fill(); });
     } else if (o.kind === 'zone') {
       g.save(); g.beginPath(); g.rect(o.x, o.y, o.w, o.h); g.clip();
       g.strokeStyle = 'rgba(255,216,77,.6)'; g.lineWidth = 14;
@@ -163,6 +174,14 @@ const Game = (() => {
         reindeer(g, o.x + 80, o.y + 110); reindeer(g, o.x + 170, o.y + 150);
         break;
       }
+      case 'sofa':
+        g.fillStyle = '#7d2a3c'; rr(g, o.x, o.y - 14, o.w, o.h + 14, 14); g.fill();
+        g.fillStyle = '#a83a50'; rr(g, o.x + 14, o.y + 14, (o.w - 32) / 2, o.h - 22, 8); g.fill(); rr(g, cx + 2, o.y + 14, (o.w - 32) / 2, o.h - 22, 8); g.fill();
+        break;
+      case 'btable':
+        g.fillStyle = '#7a4a2a'; rr(g, o.x, o.y, o.w, o.h, 8); g.fill();
+        ['#e63946', '#ffd84d', '#3a86ff', '#ff7ad9', '#2a9d4a'].forEach((c, i) => { g.fillStyle = c; g.beginPath(); g.arc(o.x + 26 + i * 32, o.y + 22, 13, 0, 7); g.fill(); g.fillStyle = '#d4a017'; g.fillRect(o.x + 23 + i * 32, o.y + 5, 6, 6); });
+        break;
       case 'trough':
         g.fillStyle = '#7a4a2a'; rr(g, o.x, o.y, o.w, o.h, 8); g.fill();
         g.fillStyle = '#5bb8ff'; rr(g, o.x + 8, o.y + 8, o.w - 16, o.h - 16, 6); g.fill();
@@ -198,15 +217,19 @@ const Game = (() => {
   //  LOGIKA GRY – liczona tylko na telefonie gospodarza
   // =====================================================================
   const ACT_R = 80;                       // zasięg przycisku akcji
-  const STEAL_CD = 35, START_CD = 20;     // odnowienie kradzieży
-  const TASKS_PER = 4;                    // ile zadań dostaje każdy gracz (z 6)
+  // odnowienie kradzieży i sabotażu: [jeden Grinch, dwóch Grinchów]; każdy Grinch ma własne liczniki
+  const STEAL_CD = [30, 35], START_CD = 20;
+  const TASKS_PER = 4;                    // ile zadań dostaje każdy gracz (z 9)
   const BOT_TASK_T = 8;                   // ile sekund bot "robi" minigrę (jak człowiek)
   const T_ALARM = 3, T_DISCUSS = 45, T_VOTE = 20, T_RESULT = 7;
   // sabotaże Grincha: czas trwania (s); światło można naprawić wcześniej przy bezpiecznikach,
   // renifery trzeba zatrzymać (2–4 osoby w bramie zagrody, zależnie od liczby graczy), inaczej wygrywa Grinch
-  const SAB_T = { light: 25, snow: 15, deer: 30 };
-  const SAB_CD = 30, SAB_START = 20, SAB_AFTER_MEET = 15;
+  const SAB_T = { light: 25, snow: 15, freeze: 12, deer: 30 };
+  const GHOST_SAB = ['light', 'snow'];    // duch-Grinch może tylko drobne sabotaże
+  const SAB_CD = [25, 30], SAB_GAP = 5;   // SAB_GAP: tyle s spokoju dla wszystkich po każdym sabotażu
+  const SAB_START = 20, SAB_AFTER_MEET = 15;
   const SNOW_SLOW = 0.6, SNOW_GRINCH = 0.85;   // śnieżyca: Elfy mocno zwalniają, Grinch tylko trochę (wszyscy wyglądają jak bałwany)
+  const ICE_GRINCH = 0.85;                // zamarzanie: wszyscy to kostki lodu, rusza się tylko Grinch
   const OFF_GRACE = 20;                   // po tylu sekundach bez telefonu zadania gracza przestają blokować Magię Świąt
 
   function shuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
@@ -258,13 +281,14 @@ const Game = (() => {
     const ps = {};
     players.forEach(p => ps[p.id] = {
       id: p.id, char: p.char, x: p.x, y: p.y, moving: false, bot: !!p.bot,
-      brain: p.bot ? newBrain() : null, role: 'elf', ghost: false, bell: false, cd: START_CD
+      brain: p.bot ? newBrain() : null, role: 'elf', ghost: false, bell: false, cd: START_CD, sabCd: SAB_START
     });
     const all = () => Object.values(ps);
     const alive = () => all().filter(p => !p.ghost);
 
     // role: 4–6 graczy = 1 Grinch, 7–8 = 2 Grinche
     const gCount = n >= 7 ? 2 : 1;
+    const stealCd = STEAL_CD[gCount - 1], sabCdT = SAB_CD[gCount - 1];
     const forced = players.filter(p => p.forceGrinch).map(p => p.id);   // tylko tryb testowy
     // losowanie z wagami: kto niedawno był Grinchem, ma mniejszą szansę (ale nigdy zerową)
     const draw = players.filter(p => !p.forceGrinch).map(p => ({ id: p.id, k: -Math.log(1 - Math.random()) / (weights[p.id] || 1) }))
@@ -281,7 +305,7 @@ const Game = (() => {
     const presents = owners.map((ch, i) => ({ i, x: spots[i].x, y: spots[i].y, owner: ch, st: 'o' }));
     const target = Math.min(presents.length, n <= 3 ? 2 : n <= 5 ? 3 : n <= 6 ? 4 : 6);
 
-    // zadania: każdy dostaje 4 losowe z 6 (Grinch też – ale jego się nie liczą)
+    // zadania: każdy dostaje 4 losowe z 9 (Grinch też – ale jego się nie liczą)
     const TASK_IDS = MAP.tasks.map(t => t.id);
     const tasksPer = n <= 5 ? TASKS_PER - 1 : TASKS_PER;   // mała mapa: 3 zadania, duża: 4
     for (const p of all()) { p.tasks = shuffle(TASK_IDS).slice(0, tasksPer); p.done = []; }
@@ -300,17 +324,19 @@ const Game = (() => {
     if (!used.has('niko')) npcs.push({ id: 'niko', char: 'niko', x: 500 * MAP.s, y: 480 * MAP.s, moving: false, brain: newBrain(), speed: 110 });
 
     let stolen = 0, phase = 'play', meeting = null, overMsg = null;
-    let sab = null, sabCd = SAB_START, zoneHold = 0;
+    let sab = null, zoneHold = 0;
+    const iced = p => sab && sab.k === 'freeze' && p.role !== 'grinch' && !p.ghost;   // zamarznięty Elf
+    const sendSabCd = () => { for (const p of all()) if (p.role === 'grinch') io.toOne(p.id, { t: 'scd', v: Math.max(0, p.sabCd) }); };
     // statystyki (do testów balansu)
     const stats = { steals: 0, witnessed: 0, meetings: { report: 0, bell: 0 }, ejectGrinch: 0, ejectElf: 0, noEject: 0,
-      sab: { light: 0, snow: 0, deer: 0 }, fixed: { light: 0, deer: 0 }, chimneys: 0, tasks: 0 };
+      sab: { light: 0, snow: 0, freeze: 0, deer: 0 }, fixed: { light: 0, deer: 0 }, chimneys: 0, tasks: 0 };
     for (const p of all()) p.sus = {};
     // punkty do rankingu (sumowane przez gospodarza przez kolejne gry)
     const pts = {};
     const addPt = (id, k, v) => { if (!ps[id]) return; const o = pts[id] || (pts[id] = {}); o[k] = (o[k] || 0) + v; };
     // czy gracz q widzi punkt (x,y): ten sam pokój albo blisko (po zgaszeniu światła tylko blisko)
     function sees(q, x, y) {
-      const dark = sab && sab.k === 'light' && q.role !== 'grinch';
+      const dark = sab && (sab.k === 'light' || sab.k === 'freeze') && q.role !== 'grinch';
       if (Math.hypot(q.x - x, q.y - y) < (dark ? VIS_R * 0.5 : VIS_R)) return true;
       if (dark) return false;
       const a = areaAt(q.x, q.y);
@@ -332,8 +358,8 @@ const Game = (() => {
     const zoneC = () => ({ x: MAP.zone.x + MAP.zone.w / 2, y: MAP.zone.y + MAP.zone.h / 2 });
 
     // ----- sabotaże -----
-    function startSab(k) {
-      sab = { k, left: SAB_T[k], z: 0, need: k === 'deer' ? deerNeed() : 0 }; zoneHold = 0; stats.sab[k]++;
+    function startSab(k, by) {
+      sab = { k, by, left: SAB_T[k], z: 0, need: k === 'deer' ? deerNeed() : 0 }; zoneHold = 0; stats.sab[k]++;
       for (const p of all()) if (p.brain) p.brain.react = 2 + Math.random() * 4;   // ludzie reagują po chwili
       io.toAll({ t: 'fx', k: 'sab', s: k, need: sab.need });
     }
@@ -341,11 +367,14 @@ const Game = (() => {
       if (!sab) return;
       if (fixed) stats.fixed[sab.k] = (stats.fixed[sab.k] || 0) + 1;
       io.toAll({ t: 'fx', k: 'sabend', s: sab.k, fixed: !!fixed, quiet: !!quiet });
-      sab = null; sabCd = SAB_CD; zoneHold = 0;
+      if (ps[sab.by]) ps[sab.by].sabCd = sabCdT;          // odnawia się tylko temu, kto psocił
+      for (const p of all()) p.sabCd = Math.max(p.sabCd, SAB_GAP);
+      sab = null; zoneHold = 0; sendSabCd();
       for (const p of all()) if (p.brain) { p.brain.goal = null; p.brain.path = []; }
     }
     function sabTick(dt) {
-      if (!sab) { if (sabCd > 0) sabCd -= dt; return; }
+      for (const p of all()) if (p.sabCd > 0 && !(sab && sab.by === p.id)) p.sabCd -= dt;
+      if (!sab) return;
       sab.left -= dt;
       if (sab.k === 'deer') {
         const inZ = alive().filter(p => inRect(MAP.zone, p.x, p.y));
@@ -371,6 +400,7 @@ const Game = (() => {
       io.toOne(id, roleMsg(id));
       io.toOne(id, { t: 'tasks', list: p.tasks, done: p.done });
       if (p.role === 'grinch') io.toOne(id, { t: 'cd', v: Math.max(0, Math.ceil(p.cd)) });
+      if (p.role === 'grinch') io.toOne(id, { t: 'scd', v: Math.max(0, p.sabCd) });
       if (p.bell) io.toOne(id, { t: 'bellused' });
     }
 
@@ -490,7 +520,8 @@ const Game = (() => {
     }
     function resume() {
       phase = 'play'; meeting = null;
-      sabCd = Math.max(sabCd, SAB_AFTER_MEET);
+      for (const p of all()) p.sabCd = Math.max(p.sabCd, SAB_AFTER_MEET);
+      sendSabCd();
       const sp = spawnPoints(n), pos = {};
       all().forEach((p, i) => {
         p.x = sp[i].x; p.y = sp[i].y; pos[p.id] = [p.x, p.y];
@@ -544,12 +575,13 @@ const Game = (() => {
         return;
       }
       if (kind === 'sab') {           // duch-Grinch może tylko drobne sabotaże
-        if (phase !== 'play' || p.role !== 'grinch' || sab || sabCd > 0 || !SAB_T[target]) return;
-        if (p.ghost && target === 'deer') return;
-        startSab(target);
+        if (phase !== 'play' || p.role !== 'grinch' || sab || p.sabCd > 0 || !SAB_T[target]) return;
+        if (p.ghost && !GHOST_SAB.includes(target)) return;
+        startSab(target, id);
         return;
       }
       if (phase !== 'play' || p.ghost) return;
+      if (sab && sab.k === 'freeze' && !(p.role === 'grinch' && (kind === 'steal' || kind === 'chimney'))) return;   // lód: bez dzwonka i zgłoszeń
       if (kind === 'fix') {
         if (!sab || sab.k !== 'light' || dist(p, MAP.fuse) > ACT_R + 60) return;
         if (p.role === 'elf') addPt(id, 'pomoc', 1);
@@ -571,10 +603,9 @@ const Game = (() => {
         const pr = presents[target];
         if (p.role !== 'grinch' || p.cd > 0 || !pr || pr.st !== 'o' || dist(p, pr) > ACT_R + 20) return;
         pr.st = 's'; stolen++; stats.steals++; p.steals = (p.steals || 0) + 1;
-        // wspólna przerwa dla wszystkich Grinchów (przy 2 Grinchach nie kradną dwa razy szybciej)
-        for (const q of all()) if (q.role === 'grinch') { q.cd = STEAL_CD; if (q.id !== id) io.toOne(q.id, { t: 'cd', v: STEAL_CD }); }
+        p.cd = stealCd;                    // każdy Grinch ma własną przerwę
         if (witnessed(p, p.x, p.y, 3)) stats.witnessed++;
-        io.toOne(id, { t: 'cd', v: STEAL_CD });
+        io.toOne(id, { t: 'cd', v: stealCd });
         io.toAll({ t: 'fx', k: 'steal', x: pr.x, y: pr.y });
         checkWin();
       } else if (kind === 'report') {
@@ -607,8 +638,8 @@ const Game = (() => {
       // sabotaże botów
       const b = p.brain;
       if (p.role === 'grinch') {
-        if (!sab && sabCd <= 0 && Math.random() < dt * 0.03) {
-          const opts = p.ghost ? ['light', 'snow'] : ['light', 'snow', 'light', 'snow', 'deer'];
+        if (!sab && p.sabCd <= 0 && Math.random() < dt * 0.03) {
+          const opts = p.ghost ? GHOST_SAB : ['light', 'snow', 'freeze', 'light', 'snow', 'freeze', 'deer'];
           act(p.id, 'sab', opts[Math.floor(Math.random() * opts.length)]);
         }
       } else if (!p.ghost && sab && b.react > 0) {
@@ -669,7 +700,8 @@ const Game = (() => {
           }
           if (p.cd > 0) p.cd -= dt;
           if (p.brain) {
-            const slow = sab && sab.k === 'snow' && !p.ghost ? (p.role === 'grinch' ? SNOW_GRINCH : SNOW_SLOW) : 1;
+            if (iced(p)) { p.moving = false; continue; }
+            const slow = !sab || p.ghost ? 1 : sab.k === 'snow' ? (p.role === 'grinch' ? SNOW_GRINCH : SNOW_SLOW) : sab.k === 'freeze' ? ICE_GRINCH : 1;
             const open = presents.filter(q => q.st === 'o');
             const tg = p.role === 'grinch' && !p.ghost
               ? open.concat(open, myOpenTasks(p), MAP.chimneys)                 // Grinch krąży głównie przy prezentach
@@ -681,10 +713,10 @@ const Game = (() => {
         }
         sabTick(dt);
         if (phase !== 'play') return;
-        for (const nn of npcs) botStep(nn, dt, nn.speed);
+        for (const nn of npcs) if (sab && sab.k === 'freeze') nn.moving = false; else botStep(nn, dt, nn.speed);
       },
       act,
-      forceSab(k) { if (SAB_T[k]) { sabCd = 0; startSab(k); } },   // do testów
+      forceSab(k) { if (SAB_T[k]) startSab(k, null); },   // do testów
       stats: () => ({ ...stats, tasksDone, totalTasks: needTasks(), stolen, target }),
       debug: () => ({ ps, presents, pts, sab: () => sab, phase: () => phase }),   // do testów
       sendRoles() { for (const p of all()) sendPrivate(p.id); },
@@ -711,8 +743,7 @@ const Game = (() => {
           n: npcs.map(q => [q.id, Math.round(q.x), Math.round(q.y), q.moving ? 1 : 0]),
           pr: presents.map(q => q.st).join(''),
           mg: Math.min(100, Math.floor(100 * tasksDone / Math.max(1, needTasks()))),
-          sb: sab ? [sab.k, Math.max(0, Math.ceil(sab.left)), sab.z || 0, sab.need || 0] : 0,
-          sc: Math.max(0, Math.ceil(sabCd))
+          sb: sab ? [sab.k, Math.max(0, Math.ceil(sab.left)), sab.z || 0, sab.need || 0] : 0
         };
       }
     };
@@ -722,7 +753,7 @@ const Game = (() => {
   //  WIDOK GRACZA – każdy telefon
   // =====================================================================
   function createView(canvas, myId, start, hooks) {
-    if (!mapCanvas || mapCanvasS !== MAP.s) buildMap();
+    if (!mapCanvas || mapCanvasS !== MAP.size) buildMap();
     const ctx = canvas.getContext('2d');
     const players = start.players;
     const info = {}; players.forEach(p => info[p.id] = p);
@@ -738,6 +769,7 @@ const Game = (() => {
     const puffs = [];
     const flakes = Array.from({ length: 90 }, () => ({ x: Math.random(), y: Math.random(), s: 0.5 + Math.random(), d: Math.random() * 6 }));
     const isGrinch = () => role === 'grinch';
+    const icedMe = () => sab && sab[0] === 'freeze' && !isGrinch() && !me.ghost;   // jestem kostką lodu
     const darkForMe = () => sab && sab[0] === 'light' && !isGrinch() && !me.ghost;
 
     let sl = 0, sr = 0;
@@ -764,14 +796,15 @@ const Game = (() => {
 
     const openTasks = () => MAP.tasks.filter(t => myTasks.includes(t.id) && !myDone.includes(t.id));
     function currentAction() {
-      if (!me.has || frozen || busy || !role) return null;
+      if (!me.has || frozen || busy || !role || icedMe()) return null;
+      const ice = sab && sab[0] === 'freeze' && !me.ghost;   // Grinch w lodzie: tylko kradzież i komin
       const task = openTasks().find(t => dist(me, t) < ACT_R + 10);
       const taskAct = task ? { kind: 'task', target: task.id, label: 'ZADANIE' } : null;
       if (me.ghost) return taskAct;
       let best = null, bd = 1e9;
       presents.forEach((pr, i) => {
         const d = dist(me, pr);
-        if (pr.st === 's' && d < ACT_R && d < bd) { bd = d; best = { kind: 'report', target: i, label: 'ZGŁOŚ!' }; }
+        if (!ice && pr.st === 's' && d < ACT_R && d < bd) { bd = d; best = { kind: 'report', target: i, label: 'ZGŁOŚ!' }; }
       });
       if (best) return best;
       if (role === 'grinch') {
@@ -786,6 +819,7 @@ const Game = (() => {
         const ci = MAP.chimneys.findIndex(c => dist(me, c) < ACT_R);
         if (ci >= 0) return { kind: 'chimney', target: ci, label: chimCd > 0 ? 'KOMIN ' + Math.ceil(chimCd) : 'KOMIN', off: chimCd > 0 };
       }
+      if (ice) return null;
       if (taskAct) return taskAct;
       if (!bellUsed && dist(me, MAP.bell) < ACT_R + 40)
         return sab && sab[0] === 'deer' ? { kind: 'bell', label: 'NIE TERAZ', off: true } : { kind: 'bell', label: 'DZWONEK' };
@@ -795,11 +829,12 @@ const Game = (() => {
     const SAB_OPTS = [
       { k: 'light', ico: '💡', name: 'Światło' },
       { k: 'snow', ico: '❄️', name: 'Śnieżyca' },
+      { k: 'freeze', ico: '🧊', name: 'Mróz' },
       { k: 'deer', ico: '🦌', name: 'Renifery' }
     ];
     const sabBtn = () => { const b = btn(); return { x: b.x, y: b.y - 108, r: 32 }; };
     const sabItems = () => {
-      const s = sabBtn(), list = SAB_OPTS.filter(o => !(me.ghost && o.k === 'deer'));
+      const s = sabBtn(), list = SAB_OPTS.filter(o => !me.ghost || GHOST_SAB.includes(o.k));
       return list.map((o, i) => ({ ...o, x: s.x - 78 * (i + 1), y: s.y, r: 30 }));
     };
     const sabReady = () => !sab && sabCd <= 0;
@@ -850,8 +885,8 @@ const Game = (() => {
     const kd = e => {
       const k = e.key.toLowerCase(); keys[k] = true;
       if ((k === 'e' || k === ' ') && !e.repeat) doAction();
-      // na komputerze: Grinch – sabotaże klawiszami 1/2/3
-      if (isGrinch() && ['1', '2', '3'].includes(k) && sabReady() && !(me.ghost && k === '3')) hooks.onAction('sab', SAB_OPTS[+k - 1].k);
+      // na komputerze: Grinch – sabotaże klawiszami 1/2/3/4
+      if (isGrinch() && ['1', '2', '3', '4'].includes(k) && sabReady() && (!me.ghost || GHOST_SAB.includes(SAB_OPTS[+k - 1].k))) hooks.onAction('sab', SAB_OPTS[+k - 1].k);
     };
     const ku = e => { keys[e.key.toLowerCase()] = false; };
     canvas.addEventListener('pointerdown', onDown);
@@ -874,7 +909,7 @@ const Game = (() => {
       }
       if (gs.pr) for (let i = 0; i < presents.length; i++) presents[i].st = gs.pr[i] || 'o';
       if (gs.mg !== undefined) magic = gs.mg;
-      sab = gs.sb || null; sabCd = gs.sc || 0;
+      sab = gs.sb || null;
       if (sab && sab[0] === 'deer' && sab[1] <= 10 && sab[1] !== lastTick) {
         lastTick = sab[1]; Sfx.tick();
         if (sab[1] === 10 && !me.ghost) Voice.say('renifery_10s', 3);
@@ -885,10 +920,11 @@ const Game = (() => {
       time += dt;
       if (cd > 0) cd -= dt;
       if (chimCd > 0) chimCd -= dt;
+      if (sabCd > 0 && !frozen) sabCd -= dt;
       if (frozen || busy) sabMenu = false;
       const snowing = sab && sab[0] === 'snow';
       if (snowing) for (const f of flakes) { f.y += dt * (0.12 + f.s * 0.12); f.x += dt * (0.18 + Math.sin(time * 2 + f.d) * 0.05); if (f.y > 1) f.y -= 1; if (f.x > 1) f.x -= 1; }
-      const slow = snowing && !me.ghost ? (isGrinch() ? SNOW_GRINCH : SNOW_SLOW) : 1;
+      const slow = snowing && !me.ghost ? (isGrinch() ? SNOW_GRINCH : SNOW_SLOW) : sab && sab[0] === 'freeze' && !me.ghost ? ICE_GRINCH : 1;
       let vx = joy.dx, vy = joy.dy;
       if (keys['arrowleft'] || keys['a']) vx -= 1;
       if (keys['arrowright'] || keys['d']) vx += 1;
@@ -896,7 +932,7 @@ const Game = (() => {
       if (keys['arrowdown'] || keys['s']) vy += 1;
       const l = Math.hypot(vx, vy);
       if (l > 1) { vx /= l; vy /= l; }
-      if (me.has && !frozen && !busy && l > 0.15) {
+      if (me.has && !frozen && !busy && !icedMe() && l > 0.15) {
         if (me.ghost) {   // duch lata przez ściany
           me.x = Math.max(30, Math.min(MAP.W - 30, me.x + vx * SPEED * 1.15 * dt));
           me.y = Math.max(60, Math.min(MAP.H - 20, me.y + vy * SPEED * 1.15 * dt));
@@ -920,7 +956,7 @@ const Game = (() => {
       const sw = Math.min(MAP.W - sx, vw), sh = Math.min(MAP.H - sy, vh);
       ctx.drawImage(mapCanvas, sx, sy, sw, sh, (sx - camX) * zoom, (sy - camY) * zoom, sw * zoom, sh * zoom);
 
-      const dark = darkForMe();
+      const ice = icedMe(), dark = darkForMe() || ice;       // przez lód też widać tylko kawałek
       const area = me.ghost ? null : areaAt(me.x, me.y);
       const lit = dark ? null : area;                     // po zgaszeniu światła widać tylko małe kółko
       const visR = me.ghost ? VIS_R * 1.6 : dark ? VIS_R * 0.5 : VIS_R;
@@ -954,6 +990,8 @@ const Game = (() => {
       if (me.has) list.push({ ...me, name: charName(me.char), isMe: true, seed: 0 });
       // śnieżyca: wszyscy wyglądają jak bałwany; imiona nad nimi widzi tylko Grinch
       if (sab && sab[0] === 'snow') for (const o of list) if (!o.isMe && !o.ghost && o.name) { o.snowman = true; if (!isGrinch()) o.name = ''; }
+      // zamarzanie: wszyscy (Grinch też) to jednakowe kostki lodu
+      if (sab && sab[0] === 'freeze') for (const o of list) if (!o.ghost) { o.ice = true; if (!o.isMe && !isGrinch()) o.name = ''; }
       list.sort((a, b) => a.y - b.y);
       for (const o of list) drawChar(o);
 
@@ -963,7 +1001,7 @@ const Game = (() => {
       // mgła
       fctx.globalCompositeOperation = 'source-over';
       fctx.clearRect(0, 0, cw, ch);
-      fctx.fillStyle = me.ghost ? 'rgba(20,30,60,0.55)' : dark ? 'rgba(2,3,8,0.96)' : 'rgba(4,6,16,0.84)'; fctx.fillRect(0, 0, cw, ch);
+      fctx.fillStyle = me.ghost ? 'rgba(20,30,60,0.55)' : ice ? 'rgba(150,190,225,0.95)' : dark ? 'rgba(2,3,8,0.96)' : 'rgba(4,6,16,0.84)'; fctx.fillRect(0, 0, cw, ch);
       fctx.globalCompositeOperation = 'destination-out';
       if (lit) { fctx.fillStyle = '#000'; fctx.fillRect((lit.x - camX) * zoom, (lit.y - camY) * zoom, lit.w * zoom, lit.h * zoom); }
       const R = visR * zoom, mx = (me.x - camX) * zoom, my = (me.y - 30 - camY) * zoom;
@@ -1053,9 +1091,9 @@ const Game = (() => {
     }
 
     function drawChar(o) {
-      const c = CHAR_BY_ID[o.char], S = o.snowman ? { aspect: 0.7 } : charSprite(o.char);
-      if (!o.snowman && (!S.img.complete || !S.img.naturalWidth)) return;
-      const hh = o.snowman ? 84 : (c.kind === 'pet' ? 70 : 92) * c.height;   // bałwany są równe – wzrost nie zdradza
+      const c = CHAR_BY_ID[o.char], cube = o.ice && !o.isMe, S = o.snowman || cube ? { aspect: 0.7 } : charSprite(o.char);
+      if (!o.snowman && !cube && (!S.img.complete || !S.img.naturalWidth)) return;
+      const hh = o.snowman || cube ? 84 : (c.kind === 'pet' ? 70 : 92) * c.height;   // bałwany są równe – wzrost nie zdradza
       const sx = (o.x - camX) * zoom, sy = (o.y - camY) * zoom, h = hh * zoom, w = h * S.aspect;
       const ph = time * 12 + (o.seed || 0);
       ctx.save();
@@ -1068,7 +1106,8 @@ const Game = (() => {
       const float = o.ghost ? Math.sin(time * 3 + (o.seed || 0)) * 6 * zoom + 10 * zoom : 0;
       ctx.translate(sx, sy - float - (o.moving && !o.ghost ? Math.abs(Math.sin(ph)) * 5 * zoom : 0));
       ctx.rotate(o.moving && !o.ghost ? Math.sin(ph) * 0.07 : 0);
-      if (o.snowman) snowman(h / 84); else ctx.drawImage(S.img, -w / 2, -h, w, h);
+      if (o.snowman) snowman(h / 84); else if (!cube) ctx.drawImage(S.img, -w / 2, -h, w, h);
+      if (o.ice) iceCube(zoom, cube);
       if (o.isMe && role) hat(-h * (c.kind === 'pet' ? 0.82 : 0.97), h);
       ctx.restore();
       if (o.name) {
@@ -1076,6 +1115,17 @@ const Game = (() => {
         ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.75)'; ctx.strokeText(o.name, sx, sy - h - 6 - float);
         ctx.fillStyle = o.isMe ? '#ffd84d' : o.mate ? '#ff7070' : '#fff'; ctx.fillText(o.name, sx, sy - h - 6 - float);
       }
+    }
+    // kostka lodu; solid = nie widać, kto jest w środku (na własnym ekranie siebie widzę)
+    function iceCube(s, solid) {
+      const p = pts => { ctx.beginPath(); pts.forEach(([x, y]) => ctx.lineTo(x * s, y * s)); ctx.closePath(); ctx.fill(); ctx.stroke(); };
+      const a = solid ? 0.97 : 0.42;
+      ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = 2 * s; ctx.lineJoin = 'round';
+      ctx.fillStyle = `rgba(150,208,242,${a})`; p([[-34, -62], [22, -62], [22, 4], [-34, 4]]);
+      ctx.fillStyle = `rgba(205,236,252,${a})`; p([[-34, -62], [-20, -78], [36, -78], [22, -62]]);
+      ctx.fillStyle = `rgba(112,178,222,${a})`; p([[22, -62], [36, -78], [36, -12], [22, 4]]);
+      if (solid) { ctx.fillStyle = 'rgba(70,120,165,.45)'; ctx.beginPath(); ctx.arc(-6 * s, -42 * s, 11 * s, 0, 7); ctx.fill(); ctx.beginPath(); ctx.ellipse(-6 * s, -12 * s, 15 * s, 18 * s, 0, 0, 7); ctx.fill(); }
+      ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 3 * s; ctx.beginPath(); ctx.moveTo(-27 * s, -40 * s); ctx.lineTo(-27 * s, -54 * s); ctx.lineTo(-14 * s, -54 * s); ctx.stroke();
     }
     function snowman(s) {
       const ball = (y, r) => { ctx.beginPath(); ctx.arc(0, y * s, r * s, 0, 7); ctx.fill(); ctx.stroke(); };
@@ -1132,6 +1182,7 @@ const Game = (() => {
         const [k, left, z, need] = sab, nd = need || 2;
         const txt = k === 'light' ? (isGrinch() ? `💡 Ciemno – ale Ty widzisz wszystko 😈 ${left} s` : `💡 Ciemno! Napraw ⚡ bezpieczniki w Holu! ${left} s`)
           : k === 'snow' ? (isGrinch() ? `❄️ Śnieżyca – nikt Cię nie pozna! 😈 ${left} s` : `❄️ Śnieżyca – same bałwany! Kto to? ${left} s`)
+          : k === 'freeze' ? (isGrinch() ? `🧊 Mróz – tylko Ty możesz chodzić! 😈 ${left} s` : me.ghost ? `🧊 Mróz! ${left} s` : `🧊 Jesteś kostką lodu! Odtajesz za ${left} s`)
           : `🦌 RENIFERY UCIEKAJĄ! ${nd} ${nd >= 5 ? 'osób' : 'osoby'} do bramy w Stajni! ${left} s · ${z}/${nd}`;
         ctx.font = 'bold 14px system-ui, sans-serif'; ctx.textAlign = 'center';
         const tw = Math.min(cw - 330, ctx.measureText(txt).width + 26), y = ch - 38;
@@ -1147,7 +1198,7 @@ const Game = (() => {
         ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 2; ctx.stroke();
         ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.font = 'bold 11px system-ui';
         ctx.fillText('SABOTAŻ', s.x, s.y + (ready ? 4 : -2));
-        if (!ready) ctx.fillText(sab ? 'trwa' : sabCd + ' s', s.x, s.y + 12);
+        if (!ready) ctx.fillText(sab ? 'trwa' : Math.ceil(sabCd) + ' s', s.x, s.y + 12);
         if (sabMenu) for (const it of sabItems()) {
           ctx.beginPath(); ctx.arc(it.x, it.y, it.r, 0, 7); ctx.fillStyle = 'rgba(60,20,80,.92)'; ctx.fill();
           ctx.strokeStyle = '#c58af0'; ctx.lineWidth = 2; ctx.stroke();
@@ -1192,6 +1243,7 @@ const Game = (() => {
       apply, frame,
       setRole(m) { role = m.role; mates = m.mates || []; target = m.target; },
       setCd(v) { cd = v; },
+      setSabCd(v) { sabCd = v; },
       setTasks(m) {
         if (m.list.length && m.done.length === m.list.length && myDone.length < m.done.length) setTimeout(() => Voice.say('zadania_koniec', 2), 1500);
         myTasks = m.list; myDone = m.done;
@@ -1210,7 +1262,7 @@ const Game = (() => {
           if (m.s === 'deer') { Sfx.alarm(); if (navigator.vibrate) navigator.vibrate([300, 100, 300]); }
           else { Sfx.sabotage(); if (navigator.vibrate) navigator.vibrate(150); }
           lastTick = 0;
-          if (!me.ghost) Voice.say({ light: 'sab_swiatlo', snow: 'sab_sniezyca', deer: m.need >= 3 ? 'sab_renifery' + m.need : 'sab_renifery' }[m.s], m.s === 'deer' ? 3 : 2);
+          if (!me.ghost) Voice.say({ light: 'sab_swiatlo', snow: 'sab_sniezyca', freeze: 'sab_mroz', deer: m.need >= 3 ? 'sab_renifery' + m.need : 'sab_renifery' }[m.s], m.s === 'deer' ? 3 : 2);
         } else if (m.k === 'sabend' && m.fixed && !m.quiet) { Sfx.fixed(); if (!me.ghost) Voice.say('sab_naprawione', 2); }
       },
       getPos() { return me.has ? { x: Math.round(me.x), y: Math.round(me.y), m: me.moving ? 1 : 0 } : null; },

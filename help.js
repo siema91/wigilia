@@ -26,12 +26,12 @@ const HELP = [
   },
   {
     icon: '✨', title: 'Zadania i Magia Świąt',
-    text: 'Każdy dostaje <b>3 zadania</b> (przy 6–8 graczach: <b>4</b>) – lista jest w lewym górnym rogu, a nad miejscem zadania świeci <b>żółty wykrzyknik</b>. Podejdź i wciśnij <b>ZADANIE</b>: pakowanie prezentu, naprawa kolejki, lukrowanie pierników, wyjmowanie blachy z pieca, karmienie renifera i ładowanie sań. Każde zadanie Elfa napełnia <b>Pasek Magii Świąt</b> na górze ekranu. Grinch też ma zadania, ale <b>tylko udaje</b> – jego się nie liczą!',
-    say: 'Każdy z was dostanie kilka zadań. Nad miejscem zadania świeci żółty wykrzyknik. Podejdźcie tam i naciśnijcie przycisk Zadanie. Będziecie pakować prezenty, naprawiać kolejkę, lukrować pierniczki, wyjmować blachę z pieca, karmić renifera i ładować sanie. Każde zrobione zadanie napełnia Pasek Magii Świąt. Grinch też ma zadania, ale on tylko udaje!'
+    text: 'Każdy dostaje <b>3 zadania</b> (przy 6–8 graczach: <b>4</b>) – lista jest w lewym górnym rogu, a nad miejscem zadania świeci <b>żółty wykrzyknik</b>. Podejdź i wciśnij <b>ZADANIE</b>: pakowanie prezentu, naprawa kolejki, lukrowanie pierników, wyjmowanie blachy z pieca, karmienie renifera, ładowanie sań, zapalanie lampek, odmrażanie okna i toczenie bombki (przechylaj telefon albo przesuwaj palcem; iPhone raz zapyta o zgodę). Każde zadanie Elfa napełnia <b>Pasek Magii Świąt</b> na górze ekranu. Grinch też ma zadania, ale <b>tylko udaje</b> – jego się nie liczą!',
+    say: 'Każdy z was dostanie kilka zadań. Nad miejscem zadania świeci żółty wykrzyknik. Podejdźcie tam i naciśnijcie przycisk Zadanie. Będziecie pakować prezenty, naprawiać kolejkę, lukrować pierniczki, wyjmować blachę z pieca, karmić renifera, ładować sanie, zapalać lampki, odmrażać okno i toczyć bombkę. Każde zrobione zadanie napełnia Pasek Magii Świąt. Grinch też ma zadania, ale on tylko udaje!'
   },
   {
     icon: '😈', title: 'Grinch',
-    text: 'Podchodzi do cudzego prezentu i wciska <b>UKRADNIJ</b>. Po kradzieży musi odczekać <b>35 sekund</b>, zanim ukradnie znowu (dwaj Grinche czekają razem). Najlepiej kraść, gdy <b>nikt nie patrzy</b> – kto stoi obok, zobaczy zielony obłoczek! Grinch może też sam zgłosić pustą paczkę, żeby nikt go nie podejrzewał.',
+    text: 'Podchodzi do cudzego prezentu i wciska <b>UKRADNIJ</b>. Po kradzieży musi odczekać <b>30 sekund</b>, zanim ukradnie znowu (przy dwóch Grinchach <b>35</b>, każdy ma własny licznik). Najlepiej kraść, gdy <b>nikt nie patrzy</b> – kto stoi obok, zobaczy zielony obłoczek! Grinch może też sam zgłosić pustą paczkę, żeby nikt go nie podejrzewał.',
     say: 'Grinch podchodzi do prezentu i naciska Ukradnij. Potem musi chwilę poczekać, zanim ukradnie następny. Grinch musi uważać! Jeśli ktoś stoi obok, zobaczy zielony obłoczek i będzie wiedział, kto kradł. Sprytny Grinch może nawet sam zgłosić kradzież, żeby nikt go nie podejrzewał.'
   },
   {
@@ -41,12 +41,13 @@ const HELP = [
   },
   {
     icon: '⚡', title: 'Sabotaże',
-    text: 'Grinch ma fioletowy przycisk <b>SABOTAŻ</b> (raz na ok. 30 sekund):<br>' +
+    text: 'Grinch ma fioletowy przycisk <b>SABOTAŻ</b> (jeden Grinch: co 25 sekund, dwóch: co 30, każdy ma własny licznik; naraz działa tylko jeden sabotaż):<br>' +
       '💡 <b>Zgaszone światło</b> – Elfy widzą tylko kawałek wokół siebie. Naprawa: podejdź do <b>⚡ bezpieczników w Holu</b> i wciśnij <b>NAPRAW</b> (samo wraca po 25 s).<br>' +
       '❄️ <b>Śnieżyca</b> – przez 15 sekund wszyscy idą <b>wolniej</b> i wyglądają jak <b>bałwany bez imion</b>. Grinch idzie szybciej od innych i tylko on wie, kto jest kim!<br>' +
+      '🧊 <b>Mróz</b> – na 12 sekund wszyscy zamieniają się w <b>kostki lodu</b>. Elfy nie mogą się ruszyć ani zadzwonić i widzą tylko kawałek wokół siebie. Grinch też jest kostką, ale <b>może chodzić i kraść</b>! Widzisz kostkę, która się rusza? To Grinch!<br>' +
       '🦌 <b>Ucieczka Reniferów</b> – <b>NAJGROŹNIEJSZY!</b> W 30 sekund kilka osób musi stanąć razem w <b>bramie zagrody w Stajni</b>: przy 4–5 graczach <b>2</b>, przy 6–7 <b>3</b>, przy 8 <b>4</b> (ile – pisze na ekranie). Jak nie zdążą – <b>Grinch wygrywa!</b> W tym czasie dzwonek nie działa.<br>' +
-      'Duszek-Grinch też może psocić, ale tylko światłem i śnieżycą.',
-    say: 'Grinch potrafi też psocić! Może zgasić światło. Wtedy jest ciemno i widać tylko kawałek wokół siebie. Żeby to naprawić, biegnijcie do bezpieczników w Holu, tam gdzie świeci żółta błyskawica, i naciśnijcie Napraw. Grinch może też wywołać śnieżycę. Wtedy wszyscy chodzą wolniej i wyglądają jak bałwany, więc nie wiadomo, kto jest kim! A Grinch idzie trochę szybciej. A najgorsza psota to ucieczka reniferów. Wtedy wszystko miga na czerwono. Szybko! Dwie osoby muszą razem stanąć w bramie zagrody w Stajni. Macie tylko trzydzieści sekund! Jeśli nie zdążycie, renifery uciekną i Grinch wygra.'
+      'Duszek-Grinch też może psocić, ale tylko światłem i śnieżycą.<br>Przy 7–8 graczach wioska jest większa: dochodzą <b>Salon</b> i <b>Bombkarnia</b>.',
+    say: 'Grinch potrafi też psocić! Może zgasić światło. Wtedy jest ciemno i widać tylko kawałek wokół siebie. Żeby to naprawić, biegnijcie do bezpieczników w Holu, tam gdzie świeci żółta błyskawica, i naciśnijcie Napraw. Grinch może też wywołać śnieżycę. Wtedy wszyscy chodzą wolniej i wyglądają jak bałwany, więc nie wiadomo, kto jest kim! A Grinch idzie trochę szybciej. Może też zesłać mróz. Wtedy wszyscy zamieniają się w kostki lodu, a chodzić może tylko Grinch! A najgorsza psota to ucieczka reniferów. Wtedy wszystko miga na czerwono. Szybko! Dwie osoby muszą razem stanąć w bramie zagrody w Stajni. Macie tylko trzydzieści sekund! Jeśli nie zdążycie, renifery uciekną i Grinch wygra.'
   },
   {
     icon: '🔔', title: 'Narada',

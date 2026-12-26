@@ -4,7 +4,8 @@
 // =====================================================================
 const TASK_NAMES = {
   pakowanie: 'Pakowanie prezentu', kolejka: 'Naprawa kolejki', pierniki: 'Dekorowanie pierników',
-  blacha: 'Blacha z pieca', renifer: 'Karmienie renifera', sanie: 'Załadunek sań'
+  blacha: 'Blacha z pieca', renifer: 'Karmienie renifera', sanie: 'Załadunek sań',
+  lampki: 'Lampki na choince', okno: 'Odmrażanie okna', bombka: 'Tocząca się bombka'
 };
 
 const Sfx = (() => {
@@ -24,6 +25,7 @@ const Sfx = (() => {
     ok() { tone(880, 0.1); tone(1320, 0.14, 'sine', 0.1, 0.06); },
     bad() { tone(180, 0.25, 'square', 0.06, 0, 110); },
     done() { [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.2, 'triangle', 0.1, i * 0.09)); },
+    note(f) { tone(f, 0.3, 'triangle', 0.12); },
     tap() { tone(1200, 0.05, 'sine', 0.06); },
     // dźwięki gry
     bell() { [0, 0.35, 0.7].forEach(w => { tone(1320, 0.6, 'sine', 0.12, w); tone(1980, 0.4, 'sine', 0.05, w); }); },
@@ -275,8 +277,148 @@ const Minigames = (() => {
     };
   }
 
-  const GAMES = { pakowanie, kolejka, pierniki, blacha, renifer, sanie };
-  const BG = { pakowanie: '#5a3b24', kolejka: '#3b2a24', pierniki: '#6b3a3a', blacha: '#4a3030', renifer: '#5a4a24', sanie: '#2a3a52' };
+  // ---------- 7. Lampki na choince (zapamiętaj kolejność) ----------
+  function lampki() {
+    const cols = ['#e63946', '#ffd60a', '#3a86ff', '#2ecc40'], tones = [523, 659, 784, 988];
+    const L = cols.map((c, i) => ({ c, x: 145 + i * 170, y: 205 + (i % 2) * 40 }));
+    const seq = [];                       // 4 mignięcia, nigdy dwa razy to samo pod rząd
+    while (seq.length < 4) { const k = Math.floor(Math.random() * 4); if (k !== seq[seq.length - 1]) seq.push(k); }
+    let mode = 'show', t = -0.6, i = 0, lit = -1, litT = 0, bad = 0;
+    const flash = k => { lit = k; litT = 0.38; Sfx.note(tones[k]); };
+    return {
+      seq, lamps: L, ready: () => mode === 'play',
+      hint: () => bad > 0 ? 'Oj, nie ta! Patrz jeszcze raz…' : mode === 'show' ? 'Patrz, w jakiej kolejności świecą lampki…' : `Teraz Ty! Stukaj lampki w tej samej kolejności (${i}/4)`,
+      draw(dt) {
+        if (litT > 0 && (litT -= dt) <= 0) lit = -1;
+        if (bad > 0) { bad -= dt; if (bad <= 0) { mode = 'show'; t = -0.2; i = 0; } }
+        else if (mode === 'show') { t += dt; if (t >= 0.55) { t = 0; if (i < 4) flash(seq[i++]); else { mode = 'play'; i = 0; } } }
+        ctx.fillStyle = '#1f6b34'; for (const [y, w] of [[350, 330], [270, 270], [190, 200]]) { ctx.beginPath(); ctx.moveTo(400 - w, y); ctx.lineTo(400 + w, y); ctx.lineTo(400, y - 150); ctx.closePath(); ctx.fill(); }
+        ctx.strokeStyle = '#0c3318'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(60, 120); L.forEach(l => ctx.quadraticCurveTo(l.x - 60, l.y - 30, l.x, l.y - 55)); ctx.lineTo(740, 120); ctx.stroke();
+        L.forEach((l, k) => {
+          const on = lit === k;
+          if (on) { ctx.globalAlpha = 0.35; circle(l.x, l.y, 82, l.c); ctx.globalAlpha = 1; }
+          ctx.fillStyle = '#8a8f98'; ctx.fillRect(l.x - 14, l.y - 68, 28, 22);
+          ctx.globalAlpha = on ? 1 : 0.45; circle(l.x, l.y, 52, l.c); ctx.globalAlpha = 1;
+          if (on) circle(l.x - 16, l.y - 18, 11, 'rgba(255,255,255,.9)');
+          ctx.strokeStyle = on ? '#fff' : 'rgba(255,255,255,.35)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(l.x, l.y, 52, 0, 7); ctx.stroke();
+        });
+      },
+      down(p) {
+        if (mode !== 'play' || bad > 0) return;
+        const k = L.findIndex(l => dist(l, p) < 74); if (k < 0) return;
+        if (k === seq[i]) { flash(k); if (++i === 4) this.done = true; }
+        else { bad = 1; Sfx.bad(); Voice.say('mg_lampki_zle', 2, { gap: 2500 }); }
+      }
+    };
+  }
+
+  // ---------- 8. Odmrażanie okna (ścieranie palcem) ----------
+  function okno() {
+    const W = { x: 200, y: 55, w: 400, h: 290 }, NX = 10, NY = 7, R = 42;
+    const fr = document.createElement('canvas'); fr.width = W.w; fr.height = W.h;
+    const f = fr.getContext('2d'), gone = new Set(); let lastP = null;
+    f.fillStyle = '#e4f3fc'; f.fillRect(0, 0, W.w, W.h);
+    f.strokeStyle = 'rgba(140,190,225,.8)'; f.lineWidth = 2;
+    for (let i = 0; i < 26; i++) { const x = Math.random() * W.w, y = Math.random() * W.h, r = 12 + Math.random() * 20; for (let k = 0; k < 3; k++) { const a = k * Math.PI / 3; f.beginPath(); f.moveTo(x - Math.cos(a) * r, y - Math.sin(a) * r); f.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); f.stroke(); } }
+    f.globalCompositeOperation = 'destination-out'; f.lineCap = 'round'; f.lineWidth = R * 2;
+    const pct = () => Math.min(100, Math.round(100 * gone.size / (NX * NY * 0.85)));
+    return {
+      win: W,
+      hint: () => `Pocieraj palcem szybę, aż zniknie szron! (${pct()}%)`,
+      draw() {
+        ctx.fillStyle = '#7a4a2a'; rr(W.x - 22, W.y - 18, W.w + 44, W.h + 32, 10); ctx.fill();
+        ctx.fillStyle = '#16264d'; ctx.fillRect(W.x, W.y, W.w, W.h);
+        ctx.save(); ctx.beginPath(); ctx.rect(W.x, W.y, W.w, W.h); ctx.clip();
+        circle(520, 110, 26, '#fff3c4');
+        for (let i = 0; i < 14; i++) circle(W.x + 18 + (i * 83) % 370, W.y + 14 + (i * 47) % 150, 2, '#fff');
+        ctx.fillStyle = '#f4f9ff'; ctx.beginPath(); ctx.ellipse(400, 350, 260, 60, 0, Math.PI, 0); ctx.fill();
+        ctx.fillStyle = '#1f7a3a'; for (const [x, y, s] of [[270, 310, 1], [330, 300, 0.7]]) { ctx.beginPath(); ctx.moveTo(x - 34 * s, y); ctx.lineTo(x + 34 * s, y); ctx.lineTo(x, y - 90 * s); ctx.closePath(); ctx.fill(); }
+        circle(460, 292, 24, '#fff'); circle(460, 256, 17, '#fff'); circle(454, 252, 2.5, '#222'); circle(466, 252, 2.5, '#222');
+        ctx.fillStyle = '#f28c28'; ctx.fillRect(460, 257, 14, 4);
+        ctx.drawImage(fr, W.x, W.y); ctx.restore();
+        ctx.fillStyle = '#7a4a2a'; ctx.fillRect(394, W.y, 12, W.h); ctx.fillRect(W.x, W.y + W.h / 2 - 6, W.w, 12);
+      },
+      rub(p) {
+        const q = { x: p.x - W.x, y: p.y - W.y }, a = lastP || q;
+        f.beginPath(); f.moveTo(a.x, a.y); f.lineTo(q.x + 0.01, q.y); f.stroke(); lastP = q;
+        const n = Math.max(1, Math.ceil(Math.hypot(q.x - a.x, q.y - a.y) / 15));
+        for (let k = 0; k <= n; k++) for (let i = 0; i < NX; i++) for (let j = 0; j < NY; j++)
+          if (Math.hypot((i + 0.5) * W.w / NX - a.x - (q.x - a.x) * k / n, (j + 0.5) * W.h / NY - a.y - (q.y - a.y) * k / n) < R + 6) gone.add(i * 10 + j);
+        if (pct() >= 100 && !this.done) { f.fillRect(0, 0, W.w, W.h); this.done = true; Sfx.ok(); }
+      },
+      down(p) { lastP = null; this.on = true; Sfx.tap(); this.rub(p); },
+      move(p) { if (this.on && !this.done) this.rub(p); },
+      up() { this.on = false; lastP = null; }
+    };
+  }
+
+  // ---------- 9. Tocząca się bombka (przechylanie telefonu ALBO palec) ----------
+  // Czujnik jest tylko dodatkiem: bez niego (albo bez zgody na iPhonie) bombka toczy się za palcem.
+  const Tilt = (() => {
+    const DOE = window.DeviceOrientationEvent;
+    let granted = !!DOE && typeof DOE.requestPermission !== 'function', denied = !DOE, live = false, zero = null, buf = [], v = { x: 0, y: 0 };
+    function onEv(e) {
+      if (e.beta === null || e.gamma === null || e.beta === undefined) return;
+      const b = e.beta * Math.PI / 180, g = e.gamma * Math.PI / 180;
+      const right = Math.sin(g) * Math.cos(b), down = Math.sin(b);          // dokąd ciągnie grawitacja w układzie telefonu
+      const w = window.orientation, ang = ((typeof w === 'number' ? w : (screen.orientation && screen.orientation.angle) || 0) + 360) % 360;
+      const p = ang === 90 ? { x: down, y: -right } : ang === 270 ? { x: -down, y: right } : ang === 180 ? { x: -right, y: -down } : { x: right, y: down };
+      if (!zero) { buf.push(p); if (buf.length >= 6) { zero = { x: 0, y: 0 }; for (const q of buf) { zero.x += q.x / buf.length; zero.y += q.y / buf.length; } live = true; } return; }
+      const f = d => { d /= 0.3; return Math.abs(d) < 0.07 ? 0 : Math.max(-1, Math.min(1, d)); };   // pełny gaz przy ok. 17°
+      v = { x: f(p.x - zero.x), y: f(p.y - zero.y) };
+    }
+    return {
+      start() { live = false; zero = null; buf = []; v = { x: 0, y: 0 }; window.removeEventListener('deviceorientation', onEv); window.addEventListener('deviceorientation', onEv); },
+      stop() { window.removeEventListener('deviceorientation', onEv); live = false; },
+      canAsk: () => !granted && !denied && !live,     // dane już płyną = zgoda niepotrzebna
+      ask() {   // iPhone: zgoda tylko po stuknięciu
+        try { DOE.requestPermission().then(r => { if (r === 'granted') { granted = true; if (game && game.id === 'bombka') Tilt.start(); } else denied = true; }).catch(() => { denied = true; }); } catch (e) { denied = true; }
+      },
+      live: () => live, get: () => v
+    };
+  })();
+  function bombka() {
+    const F = { x: 60, y: 48, w: 680, h: 306 }, R = 26;
+    const b = { x: 400, y: 200, vx: 0, vy: 0, a: 0 };
+    const stars = shuffle([{ x: 130, y: 110 }, { x: 670, y: 110 }, { x: 130, y: 295 }, { x: 670, y: 295 }, { x: 400, y: 95 }]).slice(0, 3).map(s => ({ ...s }));
+    const askBtn = { x: 270, y: 306, w: 260, h: 44 };
+    let n = 0, t = 0, finger = null;
+    Tilt.start();
+    return {
+      ball: b, stars, askBtn,
+      end() { Tilt.stop(); },
+      click(p) { if (Tilt.canAsk() && p.x > askBtn.x && p.x < askBtn.x + askBtn.w && p.y > askBtn.y && p.y < askBtn.y + askBtn.h) Tilt.ask(); },
+      hint: () => (Tilt.live() ? 'Przechylaj telefon (albo przesuwaj palcem) i zbierz gwiazdki!' : 'Przesuwaj palcem – bombka toczy się za nim! Zbierz gwiazdki!') + ` (${n}/3)`,
+      draw(dt) {
+        t += dt;
+        let ax = 0, ay = 0;
+        if (finger) { const dx = finger.x - b.x, dy = finger.y - b.y, d = Math.hypot(dx, dy) || 1, k = Math.min(1, d / 80); ax = dx / d * 1500 * k; ay = dy / d * 1500 * k; }
+        else if (Tilt.live()) { const v = Tilt.get(); ax = v.x * 1000; ay = v.y * 1000; }
+        if (!this.done) {
+          const fr = Math.exp(-dt * (finger ? 3.5 : 1.6));
+          b.vx = (b.vx + ax * dt) * fr; b.vy = (b.vy + ay * dt) * fr; b.x += b.vx * dt; b.y += b.vy * dt; b.a += b.vx * dt / R;
+          if (b.x < F.x + R) { b.x = F.x + R; b.vx = Math.abs(b.vx) * 0.45; } if (b.x > F.x + F.w - R) { b.x = F.x + F.w - R; b.vx = -Math.abs(b.vx) * 0.45; }
+          if (b.y < F.y + R) { b.y = F.y + R; b.vy = Math.abs(b.vy) * 0.45; } if (b.y > F.y + F.h - R) { b.y = F.y + F.h - R; b.vy = -Math.abs(b.vy) * 0.45; }
+          for (const s of stars) if (!s.got && dist(s, b) < R + 26) { s.got = true; n++; Sfx.ok(); if (n === 3) this.done = true; }
+        }
+        ctx.fillStyle = '#6e4526'; rr(F.x - 14, F.y - 14, F.w + 28, F.h + 28, 18); ctx.fill();
+        ctx.fillStyle = '#2f6b57'; rr(F.x, F.y, F.w, F.h, 10); ctx.fill();
+        for (const s of stars) if (!s.got) {
+          ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(Math.sin(t * 3 + s.x) * 0.2); ctx.fillStyle = '#ffd84d'; ctx.beginPath();
+          for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? 12 : 27; ctx.lineTo(Math.cos(a) * q, Math.sin(a) * q); } ctx.closePath(); ctx.fill(); ctx.restore();
+        }
+        ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(b.x + 4, b.y + 22, 24, 9, 0, 0, 7); ctx.fill();
+        circle(b.x, b.y, R, '#d62828');
+        ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.a); ctx.strokeStyle = '#ffd84d'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(-24, 0); ctx.lineTo(24, 0); ctx.stroke(); ctx.fillStyle = '#d4a017'; ctx.fillRect(-6, -34, 12, 10); ctx.restore();
+        circle(b.x - 9, b.y - 10, 6, 'rgba(255,255,255,.75)');
+        if (Tilt.canAsk()) { ctx.fillStyle = '#e63946'; rr(askBtn.x, askBtn.y, askBtn.w, askBtn.h, 12); ctx.fill(); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.font = 'bold 18px system-ui, sans-serif'; ctx.fillText('📱 Włącz przechylanie', 400, askBtn.y + 28); }
+      },
+      down(p) { finger = p; }, move(p) { if (finger) finger = p; }, up() { finger = null; }
+    };
+  }
+
+  const GAMES = { pakowanie, kolejka, pierniki, blacha, renifer, sanie, lampki, okno, bombka };
+  const BG = { pakowanie: '#5a3b24', kolejka: '#3b2a24', pierniki: '#6b3a3a', blacha: '#4a3030', renifer: '#5a4a24', sanie: '#2a3a52', lampki: '#14233f', okno: '#4a3a5c', bombka: '#24453a' };
 
   // ---------- obsługa okna minigry ----------
   function resize() {
@@ -312,6 +454,7 @@ const Minigames = (() => {
   }
 
   function finish() {
+    if (game && game.end) game.end();
     game = null; cancelAnimationFrame(raf); pid = null;
     el.classList.add('hidden');
     removeEventListener('resize', resize);
@@ -326,6 +469,7 @@ const Minigames = (() => {
       if (!cv._init) {
         cv._init = true;
         cv.addEventListener('pointerdown', onDown);
+        cv.addEventListener('click', e => { if (game && game.click && !game.done) game.click(toV(e)); });
         addEventListener('pointermove', onMove); addEventListener('pointerup', onUp); addEventListener('pointercancel', onUp);
         document.getElementById('mg-x').onclick = () => { const c = cb; finish(); c && c.cancel(); };
       }

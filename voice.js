@@ -33,6 +33,10 @@ const VOICE = {
   mg_blacha: 'Wyjmij pierniki z pieca! Patrz na białą strzałkę i stuknij, kiedy będzie na zielonym.',
   mg_renifer: 'Renifer jest głodny! Przeciągnij palcem trzy marchewki do jego buzi.',
   mg_sanie: 'Załaduj sanie! Najpierw połóż największą paczkę, potem średnią, a na końcu najmniejszą.',
+  mg_lampki: 'Popatrz, w jakiej kolejności świecą lampki. Potem stukaj je palcem tak samo!',
+  mg_okno: 'Okno zamarzło! Pocieraj palcem szybę, aż zniknie cały szron.',
+  mg_bombka: 'Potocz bombkę do gwiazdek! Przechylaj telefon albo przesuwaj palcem.',
+  mg_lampki_zle: 'Oj, nie ta lampka! Popatrz jeszcze raz.',
   mg_zla_kolejnosc: 'Nie ten! Najpierw papier, potem pudełko, a na końcu kokarda.',
   mg_zly_kolor: 'To nie ten kolor. Spróbuj jeszcze raz!',
   mg_za_wczesnie: 'Za wcześnie! Pierniki są jeszcze surowe. Spróbuj jeszcze raz.',
@@ -43,6 +47,7 @@ const VOICE = {
   // --- psoty Grincha ---
   sab_swiatlo: 'Ojej, ktoś zgasił światło! Biegnij do Holu, do żółtej błyskawicy, i naciśnij złoty przycisk.',
   sab_sniezyca: 'Śnieżyca! Teraz wszyscy chodzą wolniej.',
+  sab_mroz: 'Brrr! Mróz! Wszyscy zamieniają się w kostki lodu! Zaraz odtajecie.',
   sab_renifery: 'Alarm! Renifery uciekają! Biegnij szybko do Stajni, do bramy zagrody! Muszą tam stanąć dwie osoby!',
   sab_renifery3: 'Alarm! Renifery uciekają! Biegnij szybko do Stajni, do bramy zagrody! Muszą tam stanąć trzy osoby!',
   sab_renifery4: 'Alarm! Renifery uciekają! Biegnij szybko do Stajni, do bramy zagrody! Muszą tam stanąć cztery osoby!',

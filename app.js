@@ -247,12 +247,12 @@ function hostStartGame() {
     gp.push({ id: p.id, char: p.char, nm: p.nm || '', bot: !!p.bot, forceGrinch: Net.offline && p.id === cid && params.get('grinch') === '1' });
   }
   if (!gp.length) return;
-  const small = gp.length <= 5;          // 4–5 graczy: mniejsza mapa
-  setMapSize(small);
+  const map = mapFor(gp.length);         // 4–5 graczy: mniejsza mapa, 7–8: dwa dodatkowe pokoje
+  setMapSize(map);
   spawnPoints(gp.length).forEach((s, i) => { gp[i].x = s.x; gp[i].y = s.y; });
   Host.sim = Game.createSim(gp, io, grinchWeights());
   grinchSave(Host.sim.grinches());
-  Host.startMsg = { t: 'start', small, players: gp, presents: Host.sim.presentsInfo(), target: Host.sim.target };
+  Host.startMsg = { t: 'start', map, players: gp, presents: Host.sim.presentsInfo(), target: Host.sim.target };
   Host.phase = 'game';
   hostBroadcastLobby();
   io.toAll(Host.startMsg);
@@ -356,10 +356,11 @@ function lost(msg) {
 function gameMsg(m) {
   const v = App.view;
   switch (m.t) {
-    case 'start': setMapSize(!!m.small); setNicks(m.players); App.start = m; App.gameRole = null; hideOverlays(); startView(m); break;
+    case 'start': setMapSize(m.map || 'M'); setNicks(m.players); App.start = m; App.gameRole = null; hideOverlays(); startView(m); break;
     case 'gs': if (v) v.apply(m); break;
     case 'role': App.gameRole = m; if (v) v.setRole(m); showRoleCard(m); break;
     case 'cd': if (v) v.setCd(m.v); break;
+    case 'scd': if (App.view) App.view.setSabCd(m.v); break;
     case 'tasks': App.tasks = m; if (v) v.setTasks(m); break;
     case 'bellused': if (v) v.setBellUsed(); break;
     case 'fx': if (v) v.fx(m); break;
