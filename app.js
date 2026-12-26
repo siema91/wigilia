@@ -265,17 +265,24 @@ function hostStopGame() {
 }
 
 // ---------------- GOŚĆ ----------------
-let joinTimer = null, retryUntil = 0, lastRx = 0, guestTick = performance.now();
+let joinTimer = null, joinTries = 0, retryUntil = 0, lastRx = 0, guestTick = performance.now();
 const lastGame = () => { try { const r = JSON.parse(localStorage.getItem('wig-last')); return r && Date.now() - r.at < 3 * 3600e3 ? r.code : null; } catch (e) { return null; } };
 
 function startJoin(code, again) {
   code = (code || '').trim().toUpperCase();
   if (code.length !== 4) { $('menu-msg').textContent = 'Kod ma 4 znaki'; return; }
-  if (!again) retryUntil = 0;
+  if (!again) { retryUntil = 0; joinTries = 0; }
   App.role = 'client'; App.code = code; App.phase = 'joining';
   $('menu-msg').textContent = 'Łączę z grą ' + code + '…';
   clearTimeout(joinTimer);
-  joinTimer = setTimeout(() => { if (App.phase === 'joining') joinFailed('Nie udało się połączyć. Sprawdź kod i Wi-Fi.'); }, again ? 8000 : 15000);
+  // łączenie czasem zawisa bez błędu – wtedy sami próbujemy od nowa (do 3 razy)
+  const onTime = extended => {
+    if (App.phase !== 'joining') return;
+    if (!extended && Net.host && Net.host.open) { joinTimer = setTimeout(() => onTime(true), 9000); return; }   // połączony, gospodarz się namyśla
+    if (!retryUntil && ++joinTries < 3) startJoin(code, true);
+    else joinFailed('Nie udało się połączyć. Sprawdź kod i Wi-Fi.');
+  };
+  joinTimer = setTimeout(() => onTime(false), 7000);
   Net.join(code, {
     onOpen: () => { lastRx = performance.now(); Net.send({ t: 'ping' }); Net.send({ t: 'hello', cid }); },
     onMsg: m => {

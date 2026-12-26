@@ -336,7 +336,7 @@ const Game = (() => {
     const addPt = (id, k, v) => { if (!ps[id]) return; const o = pts[id] || (pts[id] = {}); o[k] = (o[k] || 0) + v; };
     // czy gracz q widzi punkt (x,y): ten sam pokój albo blisko (po zgaszeniu światła tylko blisko)
     function sees(q, x, y) {
-      const dark = sab && (sab.k === 'light' || sab.k === 'freeze') && q.role !== 'grinch';
+      const dark = sab && sab.k === 'light' && q.role !== 'grinch';
       if (Math.hypot(q.x - x, q.y - y) < (dark ? VIS_R * 0.5 : VIS_R)) return true;
       if (dark) return false;
       const a = areaAt(q.x, q.y);
@@ -956,7 +956,7 @@ const Game = (() => {
       const sw = Math.min(MAP.W - sx, vw), sh = Math.min(MAP.H - sy, vh);
       ctx.drawImage(mapCanvas, sx, sy, sw, sh, (sx - camX) * zoom, (sy - camY) * zoom, sw * zoom, sh * zoom);
 
-      const ice = icedMe(), dark = darkForMe() || ice;       // przez lód też widać tylko kawałek
+      const dark = darkForMe();
       const area = me.ghost ? null : areaAt(me.x, me.y);
       const lit = dark ? null : area;                     // po zgaszeniu światła widać tylko małe kółko
       const visR = me.ghost ? VIS_R * 1.6 : dark ? VIS_R * 0.5 : VIS_R;
@@ -1001,7 +1001,7 @@ const Game = (() => {
       // mgła
       fctx.globalCompositeOperation = 'source-over';
       fctx.clearRect(0, 0, cw, ch);
-      fctx.fillStyle = me.ghost ? 'rgba(20,30,60,0.55)' : ice ? 'rgba(150,190,225,0.95)' : dark ? 'rgba(2,3,8,0.96)' : 'rgba(4,6,16,0.84)'; fctx.fillRect(0, 0, cw, ch);
+      fctx.fillStyle = me.ghost ? 'rgba(20,30,60,0.55)' : dark ? 'rgba(2,3,8,0.96)' : 'rgba(4,6,16,0.84)'; fctx.fillRect(0, 0, cw, ch);
       fctx.globalCompositeOperation = 'destination-out';
       if (lit) { fctx.fillStyle = '#000'; fctx.fillRect((lit.x - camX) * zoom, (lit.y - camY) * zoom, lit.w * zoom, lit.h * zoom); }
       const R = visR * zoom, mx = (me.x - camX) * zoom, my = (me.y - 30 - camY) * zoom;
@@ -1036,6 +1036,12 @@ const Game = (() => {
             ctx.font = '18px system-ui'; ctx.fillText(pt.ico, ex - Math.cos(a) * 26, ey - Math.sin(a) * 26 + 6);
           }
         }
+      }
+      // mróz: lekki szron tylko przy krawędziach ekranu – środek zostaje czysty
+      if (sab && sab[0] === 'freeze' && !me.ghost) {
+        const fg = ctx.createRadialGradient(cw / 2, ch / 2, Math.min(cw, ch) * 0.55, cw / 2, ch / 2, Math.hypot(cw, ch) / 2);
+        fg.addColorStop(0, 'rgba(200,232,255,0)'); fg.addColorStop(1, 'rgba(200,232,255,.45)');
+        ctx.fillStyle = fg; ctx.fillRect(0, 0, cw, ch);
       }
       // śnieżyca
       if (sab && sab[0] === 'snow') {
@@ -1182,7 +1188,7 @@ const Game = (() => {
         const [k, left, z, need] = sab, nd = need || 2;
         const txt = k === 'light' ? (isGrinch() ? `💡 Ciemno – ale Ty widzisz wszystko 😈 ${left} s` : `💡 Ciemno! Napraw ⚡ bezpieczniki w Holu! ${left} s`)
           : k === 'snow' ? (isGrinch() ? `❄️ Śnieżyca – nikt Cię nie pozna! 😈 ${left} s` : `❄️ Śnieżyca – same bałwany! Kto to? ${left} s`)
-          : k === 'freeze' ? (isGrinch() ? `🧊 Mróz – tylko Ty możesz chodzić! 😈 ${left} s` : me.ghost ? `🧊 Mróz! ${left} s` : `🧊 Jesteś kostką lodu! Odtajesz za ${left} s`)
+          : k === 'freeze' ? (isGrinch() ? `🧊 Mróz – tylko Ty możesz chodzić! 😈 ${left} s` : me.ghost ? `🧊 Mróz! ${left} s` : `🧊 Mróz! Która kostka się rusza? To Grinch! ${left} s`)
           : `🦌 RENIFERY UCIEKAJĄ! ${nd} ${nd >= 5 ? 'osób' : 'osoby'} do bramy w Stajni! ${left} s · ${z}/${nd}`;
         ctx.font = 'bold 14px system-ui, sans-serif'; ctx.textAlign = 'center';
         const tw = Math.min(cw - 330, ctx.measureText(txt).width + 26), y = ch - 38;
